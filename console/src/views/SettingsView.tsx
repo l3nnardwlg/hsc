@@ -20,6 +20,8 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { CopyCodeRow } from '../components/ui/CopyButton';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
+import { inputBase } from '../components/ui/Field';
+import { PageHeader } from '../components/ui/Layout';
 
 type SettingsSection =
   | 'general'
@@ -71,7 +73,7 @@ function SettingRow({
 }
 
 export function SettingsView() {
-  const { api, mode, fixturesPermitted, setMode } = useHscApi();
+  const { api } = useHscApi();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -90,7 +92,7 @@ export function SettingsView() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['settings', mode],
+    queryKey: ['settings'],
     queryFn: () => api.getSettings(),
   });
 
@@ -108,7 +110,10 @@ export function SettingsView() {
     }
   }, [settings]);
 
-  const [backupResult, setBackupResult] = useState<{ snapshotPath: string; createdAt: string } | null>(null);
+  const [backupResult, setBackupResult] = useState<{
+    snapshotPath: string;
+    createdAt: string;
+  } | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
 
   const createBackupMutation = useMutation({
@@ -143,13 +148,10 @@ export function SettingsView() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight text-fg">Settings</h1>
-        <p className="mt-0.5 text-xs text-fg-secondary">
-          Self-hosted HSC server configuration, Brain Sync transport parameters, storage diagnostics,
-          and protocol metadata.
-        </p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description="Self-hosted HSC server configuration, Brain Sync transport parameters, storage diagnostics and protocol metadata."
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Left Vertical Section Navigation */}
@@ -216,7 +218,7 @@ export function SettingsView() {
                         type="text"
                         value={instanceNameDraft}
                         onChange={(e) => setInstanceNameDraft(e.target.value)}
-                        className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                        className={`${inputBase} w-full font-mono`}
                       />
                     </div>
                     <div>
@@ -228,7 +230,7 @@ export function SettingsView() {
                         type="text"
                         value={defaultStackDraft}
                         onChange={(e) => setDefaultStackDraft(e.target.value)}
-                        className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                        className={`${inputBase} w-full font-mono`}
                       />
                     </div>
                   </div>
@@ -274,7 +276,11 @@ export function SettingsView() {
                     label="Browser-Assisted CLI Pairing"
                     description="Enables `hsc connect --server <url>` interactive approval."
                     value={
-                      <Badge variant={settings.authentication.browserAuthFlowEnabled ? 'success' : 'neutral'}>
+                      <Badge
+                        variant={
+                          settings.authentication.browserAuthFlowEnabled ? 'success' : 'neutral'
+                        }
+                      >
                         {settings.authentication.browserAuthFlowEnabled ? 'Enabled' : 'Disabled'}
                       </Badge>
                     }
@@ -334,7 +340,10 @@ export function SettingsView() {
                     </p>
                   </div>
                   <SettingRow label="Protocol" value={settings.synchronization.protocol} />
-                  <SettingRow label="WebSocket Endpoint" value={settings.synchronization.wsEndpoint} />
+                  <SettingRow
+                    label="WebSocket Endpoint"
+                    value={settings.synchronization.wsEndpoint}
+                  />
                   <SettingRow
                     label="Brain Sync Cadence"
                     description="Active clients in the same House/Stack exchange deltas on a 3-second tick."
@@ -420,12 +429,12 @@ export function SettingsView() {
                       {createBackupMutation.isPending ? 'Creating snapshot…' : 'Create Backup Now'}
                     </Button>
                     {backupResult && (
-                      <span className="font-mono text-2xs text-green-400">
+                      <span className="font-mono text-2xs text-status-success">
                         Snapshot saved: {backupResult.snapshotPath}
                       </span>
                     )}
                     {backupError && (
-                      <span className="text-2xs text-red-400">{backupError}</span>
+                      <span className="text-2xs text-status-error">{backupError}</span>
                     )}
                   </div>
                 </div>
@@ -439,7 +448,10 @@ export function SettingsView() {
                       Container and binary versioning without background network polling.
                     </p>
                   </div>
-                  <SettingRow label="Installed HSC Version" value={settings.updates.installedVersion} />
+                  <SettingRow
+                    label="Installed HSC Version"
+                    value={settings.updates.installedVersion}
+                  />
                   <SettingRow label="Protocol Revision" value={settings.updates.protocolRevision} />
                   <SettingRow label="Release Channel" value={settings.updates.releaseChannel} />
                   <SettingRow
@@ -459,27 +471,6 @@ export function SettingsView() {
                     </p>
                   </div>
                   <div className="divide-y divide-border">
-                    <SettingRow
-                      label="Active Console Data Adapter"
-                      value={
-                        <div className="flex items-center gap-2">
-                          <Badge variant={mode === 'dev-fixtures' ? 'warning' : 'mono'}>
-                            {mode}
-                          </Badge>
-                          {fixturesPermitted && (
-                            <Button
-                              size="xs"
-                              variant="secondary"
-                              onClick={() =>
-                                setMode(mode === 'dev-fixtures' ? 'live' : 'dev-fixtures')
-                              }
-                            >
-                              Switch to {mode === 'dev-fixtures' ? 'live' : 'dev-fixtures'}
-                            </Button>
-                          )}
-                        </div>
-                      }
-                    />
                     <SettingRow
                       label="WebSocket Transport"
                       value={settings.diagnostics.wsTransportState}
@@ -526,9 +517,7 @@ export function SettingsView() {
                 <div className="space-y-4 text-xs">
                   <div className="border-b border-border pb-3">
                     <div className="text-base font-semibold text-fg">AGF HSC</div>
-                    <p className="mt-0.5 font-medium text-fg">
-                      Git for code. HSC for knowledge.
-                    </p>
+                    <p className="mt-0.5 font-medium text-fg">Git for code. HSC for knowledge.</p>
                     <p className="text-fg-secondary">
                       Your infrastructure. Your agents. Your knowledge.
                     </p>
@@ -537,8 +526,9 @@ export function SettingsView() {
                   <div className="space-y-2 text-fg-secondary leading-relaxed">
                     <p>
                       AGF HSC is open-source, model-agnostic shared knowledge infrastructure by AGF
-                      Studios, implementing the <strong className="text-fg">HSCI Storage Architecture</strong>{' '}
-                      (House · Stack · Chip · Index) and <strong className="text-fg">Brain Sync Protocol</strong>{' '}
+                      Studios, implementing the{' '}
+                      <strong className="text-fg">HSCI Storage Architecture</strong> (House · Stack
+                      · Chip · Index) and <strong className="text-fg">Brain Sync Protocol</strong>{' '}
                       (RFC-0001).
                     </p>
                     <p>

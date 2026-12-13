@@ -1,5 +1,3 @@
-export type DataSourceMode = 'live' | 'dev-fixtures';
-
 export type AuthorKind = 'human' | 'agent' | 'system';
 
 export interface AuthorAttribution {
@@ -385,8 +383,6 @@ export interface InstanceStatus {
   serverConnectivity: 'online' | 'degraded' | 'offline';
   wsSyncConnectivity: 'connected' | 'reconnecting' | 'disconnected';
   syncIntervalMs: number;
-  dataSourceMode: DataSourceMode;
-  fixturesAvailable: boolean;
   onboardingRequired: boolean;
   authenticated?: boolean;
   currentUser: {

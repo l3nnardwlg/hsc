@@ -149,8 +149,6 @@ export type SyncStreamListener = (event: {
 }) => void;
 
 export interface HscApiClient {
-  readonly mode: 'live' | 'dev-fixtures';
-
   getInstanceStatus(): Promise<InstanceStatus>;
   login(identifier: string, password: string): Promise<void>;
   logout(): Promise<void>;

@@ -7,27 +7,68 @@ import {
   Moon,
   Laptop,
   Terminal,
-  User,
   ChevronDown,
-  Database,
   Radio,
   ExternalLink,
   BookOpen,
   Compass,
   LogOut,
+  Building2,
+  MonitorSmartphone,
+  Bot,
+  Activity,
+  ShieldCheck,
+  Settings,
+  Menu,
+  X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useHscApi } from '../../state/ApiContext';
-import { useTheme, type ThemePreference } from '../../state/ThemeContext';
-import { Badge, StatusDot } from '../ui/Badge';
+import { useTheme } from '../../state/ThemeContext';
+import { StatusDot } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { Segmented } from '../ui/Layout';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { ConnectClientModal } from './ConnectClientModal';
 
 const GITHUB_REPO_URL = 'https://github.com/l3nnardwlg/hsc';
 
+interface NavEntry {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  count?: string | number;
+  alertCount?: number;
+}
+
+interface NavGroup {
+  heading: string;
+  items: NavEntry[];
+}
+
+function BrandMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={clsx(
+        'flex h-8 w-8 items-center justify-center rounded-md bg-accent-solid text-accent-fg',
+        className,
+      )}
+    >
+      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" aria-hidden>
+        <path
+          d="M3.5 5h13M3.5 10h13M3.5 15h8"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="square"
+        />
+        <rect x="14" y="13.5" width="2.8" height="2.8" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { api, mode, fixturesPermitted, setMode, wsStreamState, lastSyncTickAt } = useHscApi();
+  const { api, wsStreamState, lastSyncTickAt } = useHscApi();
   const { theme, setTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -36,22 +77,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
 
   const { data: status } = useQuery({
-    queryKey: ['instance-status', mode],
+    queryKey: ['instance-status'],
     queryFn: () => api.getInstanceStatus(),
     refetchInterval: 10_000,
   });
 
   // Redirect to /login when the backend reports the session is not authenticated
-  // (only in live mode — dev-fixtures are always "authenticated")
   useEffect(() => {
-    if (mode !== 'live' || !status) return;
+    if (!status) return;
     if (status.onboardingRequired) return; // OnboardingView handles this path
     if (status.authenticated === false && !location.pathname.startsWith('/login')) {
       void navigate('/login', { replace: true });
     }
-  }, [status, mode, location.pathname, navigate]);
+  }, [status, location.pathname, navigate]);
 
   const logoutMutation = useMutation({
     mutationFn: () => api.logout(),
@@ -67,6 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
       }
+      if (e.key === 'Escape') setNavOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -74,7 +116,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setUserMenuOpen(false);
+    setNavOpen(false);
   }, [location.pathname]);
+
+  // Lock body scroll while the mobile drawer is open.
+  useEffect(() => {
+    document.body.style.overflow = navOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [navOpen]);
 
   const serverOnline = status?.serverConnectivity === 'online';
   const effectiveWs =
@@ -83,141 +134,261 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const serverUrl =
     typeof window !== 'undefined' ? window.location.origin : 'https://hsc.example.com';
 
-  const navItems = [
+  const navGroups: NavGroup[] = [
     {
-      to: '/houses',
-      label: 'Houses',
-      count: status?.counts.houses,
-      alertCount: status?.counts.openConflicts,
+      heading: 'Knowledge',
+      items: [
+        {
+          to: '/houses',
+          label: 'Houses',
+          icon: Building2,
+          count: status?.counts.houses,
+          alertCount: status?.counts.openConflicts,
+        },
+      ],
     },
     {
-      to: '/clients',
-      label: 'Clients',
-      count:
-        status && status.counts.totalClients > 0
-          ? `${status.counts.connectedClients}/${status.counts.totalClients}`
-          : undefined,
+      heading: 'Fleet',
+      items: [
+        {
+          to: '/clients',
+          label: 'Clients',
+          icon: MonitorSmartphone,
+          count:
+            status && status.counts.totalClients > 0
+              ? `${status.counts.connectedClients}/${status.counts.totalClients}`
+              : undefined,
+        },
+        {
+          to: '/agents',
+          label: 'Agents',
+          icon: Bot,
+          count: status?.counts.activeAgents,
+        },
+      ],
     },
     {
-      to: '/agents',
-      label: 'Agents',
-      count: status?.counts.activeAgents,
+      heading: 'Monitor',
+      items: [{ to: '/activity', label: 'Activity', icon: Activity }],
     },
-    { to: '/activity', label: 'Activity' },
-    { to: '/access', label: 'Access' },
-    { to: '/settings', label: 'Settings' },
+    {
+      heading: 'Administration',
+      items: [
+        { to: '/access', label: 'Access', icon: ShieldCheck },
+        { to: '/settings', label: 'Settings', icon: Settings },
+      ],
+    },
   ];
 
-  const cycleTheme = (): ThemePreference => {
-    if (theme === 'system') return 'light';
-    if (theme === 'light') return 'dark';
-    return 'system';
-  };
+  const syncLabel = !serverOnline ? 'Server offline' : effectiveWs ? 'Live sync' : 'Sync paused';
+  const syncTone = serverOnline ? (effectiveWs ? 'success' : 'warning') : 'error';
+
+  const currentSection =
+    navGroups.flatMap((g) => g.items).find((i) => location.pathname.startsWith(i.to))?.label ??
+    'Console';
+
+  // Login and first-run onboarding are standalone flows: no sidebar, no topbar.
+  const bare =
+    location.pathname.startsWith('/login') || location.pathname.startsWith('/onboarding');
+
+  const sidebar = (
+    <div className="flex h-full flex-col bg-bg-subtle">
+      {/* Brand + instance identity */}
+      <div className="flex h-topbar shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+        <Link
+          to="/houses"
+          className="flex min-w-0 items-center gap-2.5 text-fg"
+          aria-label="AGF HSC Console Home"
+        >
+          <BrandMark />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold leading-tight tracking-tight">HSC</span>
+            <span className="block truncate text-2xs leading-tight text-fg-secondary">
+              {status?.instanceName ?? 'self-hosted'}
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setNavOpen(false)}
+          aria-label="Close navigation"
+          className="inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Primary navigation */}
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4">
+        {navGroups.map((group) => (
+          <div key={group.heading} className="mb-5 last:mb-0">
+            <div className="px-2 pb-1.5 text-2xs font-medium uppercase tracking-wider text-fg-secondary">
+              {group.heading}
+            </div>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      clsx(
+                        'group flex min-h-[44px] items-center gap-2.5 rounded px-2.5 text-xs font-medium transition-colors lg:min-h-[36px]',
+                        isActive
+                          ? 'bg-accent-subtle text-accent'
+                          : 'text-fg-secondary hover:bg-bg-hover hover:text-fg',
+                      )
+                    }
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.alertCount !== undefined && item.alertCount > 0 && (
+                      <span
+                        title={`${item.alertCount} open conflict(s)`}
+                        className="rounded-full border border-status-warning-border bg-status-warning-bg px-1.5 text-2xs font-medium text-status-warning"
+                      >
+                        {item.alertCount}
+                      </span>
+                    )}
+                    {item.count !== undefined && (
+                      <span className="font-mono text-2xs tabular-nums text-fg-secondary">
+                        {item.count}
+                      </span>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Sidebar footer: version, theme, docs */}
+      <div className="shrink-0 space-y-3 border-t border-border px-4 py-3">
+        <Segmented
+          label="Theme selection"
+          value={theme}
+          onChange={setTheme}
+          className="w-full [&>button]:flex-1"
+          options={[
+            {
+              value: 'light',
+              label: <Sun className="h-3.5 w-3.5" />,
+              title: 'Light theme',
+            },
+            {
+              value: 'dark',
+              label: <Moon className="h-3.5 w-3.5" />,
+              title: 'Dark theme',
+            },
+            {
+              value: 'system',
+              label: <Laptop className="h-3.5 w-3.5" />,
+              title: 'System theme',
+            },
+          ]}
+        />
+        <div className="flex items-center justify-between text-2xs text-fg-secondary">
+          <span className="font-mono">
+            {status?.version ?? 'v0.1.0'} · {status?.protocolVersion ?? 'RFC-0001'}
+          </span>
+        </div>
+        <div className="flex items-center gap-4 text-2xs text-fg-secondary">
+          <Link
+            to="/settings?section=about"
+            className="inline-flex items-center gap-1 hover:text-fg"
+          >
+            <BookOpen className="h-3 w-3" />
+            Docs
+          </Link>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-fg"
+          >
+            GitHub
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (bare) {
+    return <div className="min-h-screen bg-bg-subtle text-fg">{children}</div>;
+  }
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg text-fg">
-      {/* Explicit Development Fixture Isolation Bar */}
-      {mode === 'dev-fixtures' && (
-        <div className="border-b border-border bg-bg-surface px-4 py-1 text-2xs text-fg-secondary">
-          <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Badge variant="warning">DEV FIXTURES</Badge>
-              <span>
-                Viewing isolated RFC-0001 development fixture store (5 Houses · 10 Clients · 34
-                Agent Sessions). Production HTTP endpoints are separated.
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <Link
-                to="/onboarding"
-                className="text-fg hover:text-accent underline underline-offset-2"
-              >
-                Preview First-Run Onboarding
-              </Link>
-              <button
-                type="button"
-                onClick={() => setMode('live')}
-                className="font-mono text-fg hover:text-accent underline underline-offset-2"
-              >
-                Switch to Live API (/api/v1)
-              </button>
-            </div>
-          </div>
+    <div className="min-h-screen bg-bg text-fg">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-border lg:block">
+        {sidebar}
+      </aside>
+
+      {/* Mobile drawer */}
+      {navOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+          <div
+            className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
+            onClick={() => setNavOpen(false)}
+            aria-hidden
+          />
+          <aside className="relative h-full w-[min(18rem,85vw)] border-r border-border shadow-lg">
+            {sidebar}
+          </aside>
         </div>
       )}
 
-      {/* Top Header & Primary Horizontal Navigation */}
-      <header className="sticky top-0 z-30 border-b border-border bg-bg">
-        <div className="mx-auto max-w-[1360px] px-4">
-          <div className="flex h-12 items-center justify-between gap-3">
-            {/* Left: Brand Wordmark + Instance Identity + Status */}
-            <div className="flex items-center gap-3 min-w-0">
-              <Link
-                to="/houses"
-                className="flex items-center gap-2 text-fg hover:opacity-85 shrink-0"
-                aria-label="AGF HSC Console Home"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded bg-fg text-fg-inverse">
-                  <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none">
-                    <path
-                      d="M3.5 5h13M3.5 10h13M3.5 15h8"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="square"
-                    />
-                    <rect x="14" y="13.5" width="2.8" height="2.8" className="fill-accent" />
-                  </svg>
-                </span>
-                <span className="text-sm font-semibold tracking-tight">HSC</span>
-              </Link>
+      <div className="flex min-h-screen flex-col lg:pl-sidebar">
+        {/* Top bar */}
+        <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
+          <div className="flex h-topbar items-center gap-3 px-4 lg:px-6">
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              aria-label="Open navigation"
+              className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
-              <span className="text-border-strong select-none">/</span>
-
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate font-mono text-xs font-medium text-fg">
-                  {status?.instanceName ?? 'self-hosted'}
-                </span>
-                <div
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded border border-border bg-bg-surface px-2 py-0.5 text-2xs"
-                  title={
-                    lastSyncTickAt
-                      ? `Brain Sync 3s cadence · Last tick ${lastSyncTickAt}`
-                      : 'Server & Brain Sync WebSocket state'
-                  }
-                >
-                  <StatusDot
-                    tone={serverOnline ? (effectiveWs ? 'success' : 'warning') : 'error'}
-                    pulse={Boolean(effectiveWs)}
-                  />
-                  <span className="font-mono text-fg-secondary">
-                    {!serverOnline
-                      ? 'Server Offline'
-                      : effectiveWs
-                        ? 'Sync 3s WS'
-                        : 'WS Disconnected'}
-                  </span>
-                </div>
-              </div>
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="hidden truncate text-fg-secondary sm:inline">
+                {status?.instanceName ?? 'self-hosted'}
+              </span>
+              <span className="hidden select-none text-border-strong sm:inline">/</span>
+              <span className="truncate font-medium text-fg">{currentSection}</span>
             </div>
 
-            {/* Right: Global Search, Connect Client, Theme, Account */}
-            <div className="flex items-center gap-2">
+            <div
+              className="ml-2 hidden items-center gap-2 rounded-full border border-border bg-bg-surface px-2.5 py-1 text-2xs text-fg-secondary sm:inline-flex"
+              title={
+                lastSyncTickAt
+                  ? `Brain Sync 3s cadence · Last tick ${lastSyncTickAt}`
+                  : 'Server & Brain Sync WebSocket state'
+              }
+            >
+              <StatusDot tone={syncTone} pulse={Boolean(effectiveWs)} />
+              <span>{syncLabel}</span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="flex h-8 items-center gap-2 rounded border border-border bg-bg-surface px-2.5 text-xs text-fg-secondary hover:border-border-strong hover:text-fg transition-colors"
+                className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg-secondary transition-colors hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0"
                 aria-label="Global search"
               >
                 <Search className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Search knowledge or /H&#123;...&#125;</span>
-                <kbd className="hidden sm:inline-block rounded border border-border bg-bg px-1.5 py-0.2 font-mono text-2xs text-fg-muted">
+                <span className="hidden md:inline">Search knowledge</span>
+                <kbd className="hidden rounded border border-border bg-bg-surface px-1.5 font-mono text-2xs text-fg-secondary md:inline-block">
                   Ctrl K
                 </kbd>
               </button>
 
               <Button
                 size="sm"
-                variant="secondary"
+                variant="primary"
                 onClick={() => setConnectOpen(true)}
                 className="hidden sm:inline-flex"
               >
@@ -225,230 +396,96 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Connect client</span>
               </Button>
 
-              {/* Theme Switcher */}
-              <div
-                className="hidden md:inline-flex items-center rounded border border-border bg-bg-surface p-0.5"
-                role="group"
-                aria-label="Theme selection"
-              >
-                {(
-                  [
-                    ['light', Sun, 'Light theme'],
-                    ['dark', Moon, 'Dark theme'],
-                    ['system', Laptop, 'System theme'],
-                  ] as const
-                ).map(([val, Icon, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setTheme(val)}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={theme === val}
-                    className={clsx(
-                      'rounded p-1 transition-colors',
-                      theme === val
-                        ? 'bg-bg-elevated text-fg shadow-sm'
-                        : 'text-fg-secondary hover:text-fg',
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setTheme(cycleTheme())}
-                aria-label="Cycle color theme"
-                className="md:hidden rounded border border-border bg-bg-surface p-1.5 text-fg-secondary hover:text-fg"
-              >
-                {theme === 'dark' ? (
-                  <Moon className="h-3.5 w-3.5" />
-                ) : theme === 'light' ? (
-                  <Sun className="h-3.5 w-3.5" />
-                ) : (
-                  <Laptop className="h-3.5 w-3.5" />
-                )}
-              </button>
-
               {/* User Account Dropdown */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen((o) => !o)}
                   aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
                   aria-label="User account menu"
-                  className="flex h-8 items-center gap-1.5 rounded border border-border bg-bg-elevated px-2 text-xs text-fg hover:bg-bg-hover"
+                  className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated pl-1.5 pr-2 text-xs text-fg hover:bg-bg-hover"
                 >
-                  <User className="h-3.5 w-3.5 text-fg-secondary" />
-                  <span className="hidden sm:inline font-mono">
-                    {status?.currentUser.handle ?? 'admin'}
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-subtle text-2xs font-semibold uppercase text-accent">
+                    {(status?.currentUser.handle ?? 'admin').slice(0, 1)}
                   </span>
-                  <ChevronDown className="h-3 w-3 text-fg-muted" />
+                  <span className="hidden sm:inline">{status?.currentUser.handle ?? 'admin'}</span>
+                  <ChevronDown className="h-3 w-3 text-fg-secondary" />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-60 rounded-md border border-border bg-bg-elevated py-1.5 text-xs shadow-lg z-40">
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-40 mt-1.5 w-64 rounded-md border border-border bg-bg-elevated py-1.5 text-xs shadow-lg"
+                  >
                     <div className="border-b border-border px-3 py-2">
                       <div className="font-medium text-fg">
                         {status?.currentUser.displayName ?? 'Instance Administrator'}
                       </div>
-                      <div className="font-mono text-2xs text-fg-secondary">
-                        @{status?.currentUser.handle ?? 'admin'} · role:{' '}
-                        {status?.currentUser.role ?? 'owner'}
+                      <div className="text-2xs text-fg-secondary">
+                        <span className="font-mono">@{status?.currentUser.handle ?? 'admin'}</span>{' '}
+                        · {status?.currentUser.role ?? 'owner'}
                       </div>
                     </div>
 
                     <div className="py-1">
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                           setUserMenuOpen(false);
                           setConnectOpen(true);
                         }}
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-fg hover:bg-bg-hover"
+                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover"
                       >
                         <Terminal className="h-3.5 w-3.5 text-fg-secondary" />
-                        Connect HSC Client...
+                        Connect HSC client…
                       </button>
                       <Link
                         to="/onboarding"
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-fg hover:bg-bg-hover"
+                        role="menuitem"
+                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
                       >
                         <Compass className="h-3.5 w-3.5 text-fg-secondary" />
-                        First-Run Onboarding Flow
+                        First-run onboarding
                       </Link>
                       <Link
                         to="/access"
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-fg hover:bg-bg-hover"
+                        role="menuitem"
+                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
                       >
                         <Radio className="h-3.5 w-3.5 text-fg-secondary" />
-                        Registration Keys &amp; Tokens
+                        Registration keys &amp; tokens
                       </Link>
                     </div>
 
-                    {/* Logout — only shown in live mode (fixture mode has no session) */}
-                    {mode === 'live' && (
-                      <div className="border-t border-border pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUserMenuOpen(false);
-                            logoutMutation.mutate();
-                          }}
-                          disabled={logoutMutation.isPending}
-                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-fg hover:bg-bg-hover disabled:opacity-50"
-                        >
-                          <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
-                          {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
-                        </button>
-                      </div>
-                    )}
-
-                    {fixturesPermitted && (
-                      <div className="border-t border-border pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMode(mode === 'dev-fixtures' ? 'live' : 'dev-fixtures');
-                            setUserMenuOpen(false);
-                          }}
-                          className="flex w-full items-center justify-between px-3 py-1.5 text-left text-fg hover:bg-bg-hover"
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            <Database className="h-3.5 w-3.5 text-fg-secondary" />
-                            Adapter Mode
-                          </span>
-                          <Badge variant={mode === 'dev-fixtures' ? 'warning' : 'mono'}>
-                            {mode === 'dev-fixtures' ? 'Fixtures' : 'Live'}
-                          </Badge>
-                        </button>
-                      </div>
-                    )}
+                    <div className="border-t border-border pt-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          logoutMutation.mutate();
+                        }}
+                        disabled={logoutMutation.isPending}
+                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover disabled:opacity-50"
+                      >
+                        <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
+                        {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
             </div>
           </div>
+        </header>
 
-          {/* Primary Horizontal Navigation Bar (Tailscale-inspired) */}
-          <nav
-            aria-label="Primary navigation"
-            className="-mb-px flex items-center gap-1 overflow-x-auto"
-          >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  clsx(
-                    'inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors',
-                    isActive
-                      ? 'border-fg text-fg'
-                      : 'border-transparent text-fg-secondary hover:text-fg hover:border-border-strong',
-                  )
-                }
-              >
-                <span>{item.label}</span>
-                {item.count !== undefined && (
-                  <span className="rounded bg-bg-surface px-1.5 py-0.2 font-mono text-2xs text-fg-secondary border border-border">
-                    {item.count}
-                  </span>
-                )}
-                {item.alertCount !== undefined && item.alertCount > 0 && (
-                  <span
-                    title={`${item.alertCount} open conflict(s)`}
-                    className="rounded bg-status-warning-bg px-1.5 py-0.2 font-mono text-2xs text-status-warning border border-status-warning-border"
-                  >
-                    {item.alertCount} conflict
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      {/* Main Content Container */}
-      <main className="flex-1 mx-auto w-full max-w-[1360px] px-4 py-6">{children}</main>
-
-      {/* Footer */}
-      <footer className="border-t border-border bg-bg-subtle">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 text-2xs text-fg-secondary">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-fg">AGF HSC</span>
-            <span className="font-mono">
-              hsc {status?.version ?? 'v0.1.0'} · {status?.protocolVersion ?? 'RFC-0001'}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded border border-border bg-bg-surface px-1.5 py-0.5">
-              Self-hosted instance ({status?.hostname ?? 'local'})
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="hidden sm:inline text-fg-muted">
-              Git for code. HSC for knowledge.
-            </span>
-            <Link
-              to="/settings?section=about"
-              className="inline-flex items-center gap-1 hover:text-fg"
-            >
-              <BookOpen className="h-3 w-3" />
-              Documentation &amp; RFC-0001
-            </Link>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:text-fg"
-            >
-              GitHub
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
-      </footer>
+        {/* Main Content Container */}
+        <main className="mx-auto w-full max-w-page flex-1 px-4 py-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
+      </div>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <ConnectClientModal

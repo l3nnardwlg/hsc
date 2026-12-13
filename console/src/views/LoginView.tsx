@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LogIn, Database } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { useHscApi } from '../state/ApiContext';
 import { Button } from '../components/ui/Button';
+import { Field, Input } from '../components/ui/Field';
 import { HscApiError } from '../api/contract';
 
 export function LoginView() {
@@ -23,7 +24,9 @@ export function LoginView() {
       if (err instanceof HscApiError && err.status === 401) {
         setErrorMsg('Invalid handle / e-mail or password.');
       } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Login failed. Check server connectivity.');
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Login failed. Check server connectivity.',
+        );
       }
     },
   });
@@ -35,54 +38,63 @@ export function LoginView() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-bg px-4">
-      <div className="w-full max-w-sm space-y-6">
-        {/* Logo / wordmark */}
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
-            <Database className="h-5 w-5" />
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-sm space-y-8">
+        {/* Brand */}
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent-solid text-accent-fg shadow-sm">
+            <svg viewBox="0 0 20 20" className="h-6 w-6" fill="none" aria-hidden>
+              <path
+                d="M3.5 5h13M3.5 10h13M3.5 15h8"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="square"
+              />
+              <rect x="14" y="13.5" width="2.8" height="2.8" fill="currentColor" />
+            </svg>
+          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-fg">Sign in to HSC</h1>
+            <p className="mt-1 text-xs text-fg-secondary">
+              Use your account on this self-hosted instance.
+            </p>
           </div>
-          <h1 className="text-lg font-semibold tracking-tight text-fg">HSC</h1>
-          <p className="text-xs text-fg-secondary">Sign in to continue to your HSC instance.</p>
         </div>
 
         {/* Login form */}
-        <form onSubmit={handleSubmit} className="rounded-lg border border-border bg-bg-surface p-6 space-y-4">
-          <div className="space-y-1">
-            <label htmlFor="identifier" className="block text-xs font-medium text-fg">
-              Handle or e-mail
-            </label>
-            <input
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-lg border border-border bg-bg-elevated p-6 shadow-sm"
+        >
+          <Field label="Handle or e-mail" htmlFor="identifier">
+            <Input
               id="identifier"
-              type="text"
               autoComplete="username"
               autoFocus
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="block w-full rounded border border-border bg-bg px-3 py-2 text-xs text-fg placeholder-fg-secondary focus:border-accent focus:outline-none"
               placeholder="lennard"
               disabled={loginMutation.isPending}
             />
-          </div>
+          </Field>
 
-          <div className="space-y-1">
-            <label htmlFor="password" className="block text-xs font-medium text-fg">
-              Password
-            </label>
-            <input
+          <Field label="Password" htmlFor="password">
+            <Input
               id="password"
               type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="block w-full rounded border border-border bg-bg px-3 py-2 text-xs text-fg placeholder-fg-secondary focus:border-accent focus:outline-none"
               placeholder="••••••••"
               disabled={loginMutation.isPending}
             />
-          </div>
+          </Field>
 
           {errorMsg && (
-            <p className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            <p
+              role="alert"
+              className="rounded border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error"
+            >
               {errorMsg}
             </p>
           )}
@@ -90,6 +102,7 @@ export function LoginView() {
           <Button
             type="submit"
             variant="primary"
+            size="md"
             className="w-full"
             disabled={!identifier.trim() || !password || loginMutation.isPending}
           >
@@ -99,7 +112,7 @@ export function LoginView() {
         </form>
 
         <p className="text-center text-2xs text-fg-secondary">
-          AGF HSC · Self-hosted Knowledge Infrastructure
+          AGF HSC · Self-hosted knowledge infrastructure
         </p>
       </div>
     </div>

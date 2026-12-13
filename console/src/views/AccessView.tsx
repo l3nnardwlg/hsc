@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Shield,
-  Users,
-  KeyRound,
-  Bot,
-  Lock,
-  FileSpreadsheet,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Shield, Users, KeyRound, Bot, Lock, FileSpreadsheet, Plus, Trash2 } from 'lucide-react';
 import clsx from 'clsx';
 import { useHscApi } from '../state/ApiContext';
 import { formatRelativeTime, formatShortDate } from '../lib/format';
@@ -18,16 +9,13 @@ import { Button } from '../components/ui/Button';
 import { CopyCodeRow } from '../components/ui/CopyButton';
 import { Modal } from '../components/ui/Modal';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
+import { inputBase } from '../components/ui/Field';
+import { PageHeader } from '../components/ui/Layout';
 
-type AccessTab =
-  | 'users-groups'
-  | 'agents-services'
-  | 'keys-tokens'
-  | 'permissions'
-  | 'audit';
+type AccessTab = 'users-groups' | 'agents-services' | 'keys-tokens' | 'permissions' | 'audit';
 
 export function AccessView() {
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<AccessTab>('permissions');
@@ -45,7 +33,7 @@ export function AccessView() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['access', mode],
+    queryKey: ['access'],
     queryFn: () => api.getAccessOverview(),
   });
 
@@ -128,23 +116,32 @@ export function AccessView() {
     );
   }
 
-  const tabs: Array<{ id: AccessTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: AccessTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'permissions', label: 'House & Stack ACLs', icon: Shield },
     { id: 'users-groups', label: 'Users & Groups', icon: Users },
-    { id: 'agents-services', label: 'Service Accounts & Agent Policies', icon: Bot },
-    { id: 'keys-tokens', label: 'Registration Keys & API Tokens', icon: KeyRound },
+    {
+      id: 'agents-services',
+      label: 'Service Accounts & Agent Policies',
+      icon: Bot,
+    },
+    {
+      id: 'keys-tokens',
+      label: 'Registration Keys & API Tokens',
+      icon: KeyRound,
+    },
     { id: 'audit', label: 'Audit Log', icon: FileSpreadsheet },
   ];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight text-fg">Access</h1>
-        <p className="mt-0.5 text-xs text-fg-secondary">
-          Identity management, registration keys, agent write ceilings, and House/Stack permission
-          boundaries.
-        </p>
-      </div>
+      <PageHeader
+        title="Access"
+        description="Identity management, registration keys, agent write ceilings and House/Stack permission boundaries."
+      />
 
       {/* Truthful Capability Enforcement Notice (§8.7: Never simulate permission changes) */}
       {!access.capabilities.permissionsWrite && (
@@ -191,7 +188,8 @@ export function AccessView() {
               <div>
                 <h2 className="text-xs font-semibold text-fg">House Permissions</h2>
                 <p className="text-2xs text-fg-secondary">
-                  Coarse namespace grants across <code className="font-mono">/H&#123;house&#125;/*</code>
+                  Coarse namespace grants across{' '}
+                  <code className="font-mono">/H&#123;house&#125;/*</code>
                 </p>
               </div>
               <Button
@@ -204,29 +202,29 @@ export function AccessView() {
                 Edit House ACLs
               </Button>
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">HSCI Pattern</th>
-                  <th className="px-3 py-2">Subject</th>
-                  <th className="px-3 py-2">Access Level</th>
-                  <th className="px-4 py-2 text-right">Updated</th>
+                <tr>
+                  <th>HSCI Pattern</th>
+                  <th>Subject</th>
+                  <th>Access Level</th>
+                  <th className="text-right">Updated</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.housePermissions.map((rule) => (
                   <tr key={rule.id}>
-                    <td className="px-4 py-2.5 font-mono text-fg">{rule.hsciPattern}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="font-mono text-fg">{rule.hsciPattern}</td>
+                    <td>
                       <Badge variant="neutral">{rule.subjectType}</Badge>{' '}
                       <span className="font-mono text-fg ml-1">{rule.subjectName}</span>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <Badge variant={rule.access === 'admin' ? 'accent' : 'mono'}>
                         {rule.access}
                       </Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="text-right">
                       <div className="inline-flex items-center gap-2">
                         <span className="font-mono text-2xs text-fg-muted">
                           {formatShortDate(rule.updatedAt).slice(0, 10)}
@@ -268,27 +266,27 @@ export function AccessView() {
                 Edit Stack ACLs
               </Button>
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">Stack Scope</th>
-                  <th className="px-3 py-2">Subject</th>
-                  <th className="px-3 py-2">Access Level</th>
-                  <th className="px-4 py-2 text-right">Updated</th>
+                <tr>
+                  <th>Stack Scope</th>
+                  <th>Subject</th>
+                  <th>Access Level</th>
+                  <th className="text-right">Updated</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.stackPermissions.map((rule) => (
                   <tr key={rule.id}>
-                    <td className="px-4 py-2.5 font-mono text-fg">{rule.hsciPattern}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="font-mono text-fg">{rule.hsciPattern}</td>
+                    <td>
                       <Badge variant="neutral">{rule.subjectType}</Badge>{' '}
                       <span className="font-mono text-fg ml-1">{rule.subjectName}</span>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <Badge variant="mono">{rule.access}</Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="text-right">
                       <div className="inline-flex items-center gap-2">
                         <span className="font-mono text-2xs text-fg-muted">
                           {formatShortDate(rule.updatedAt).slice(0, 10)}
@@ -321,26 +319,26 @@ export function AccessView() {
             <div className="border-b border-border bg-bg-surface px-4 py-2.5 font-semibold text-xs text-fg">
               Users ({access.users.length})
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">Identity</th>
-                  <th className="px-3 py-2">Role</th>
-                  <th className="px-3 py-2">Groups</th>
-                  <th className="px-4 py-2 text-right">Last Auth</th>
+                <tr>
+                  <th>Identity</th>
+                  <th>Role</th>
+                  <th>Groups</th>
+                  <th className="text-right">Last Auth</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.users.map((u) => (
                   <tr key={u.id}>
-                    <td className="px-4 py-2.5">
+                    <td>
                       <div className="font-medium text-fg">{u.displayName}</div>
                       <div className="font-mono text-2xs text-fg-secondary">{u.email}</div>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <Badge variant={u.role === 'owner' ? 'accent' : 'mono'}>{u.role}</Badge>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <div className="flex flex-wrap gap-1">
                         {u.groups.map((g) => (
                           <Badge key={g} variant="neutral">
@@ -349,7 +347,7 @@ export function AccessView() {
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-2xs text-fg-muted">
+                    <td className="text-right font-mono text-2xs text-fg-muted">
                       {formatRelativeTime(u.lastAuthenticatedAt)}
                     </td>
                   </tr>
@@ -420,28 +418,28 @@ export function AccessView() {
             <div className="border-b border-border bg-bg-surface px-4 py-2.5 font-semibold text-xs text-fg">
               Service Accounts ({access.serviceAccounts.length})
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">Principal</th>
-                  <th className="px-3 py-2">Purpose</th>
-                  <th className="px-3 py-2">Assigned Scopes</th>
-                  <th className="px-4 py-2 text-right">Last Used</th>
+                <tr>
+                  <th>Principal</th>
+                  <th>Purpose</th>
+                  <th>Assigned Scopes</th>
+                  <th className="text-right">Last Used</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.serviceAccounts.map((sa) => (
                   <tr key={sa.id}>
-                    <td className="px-4 py-2.5 font-mono font-semibold text-fg">{sa.principal}</td>
-                    <td className="px-3 py-2.5 text-fg-secondary">{sa.purpose}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="font-mono font-semibold text-fg">{sa.principal}</td>
+                    <td className="text-fg-secondary">{sa.purpose}</td>
+                    <td>
                       {sa.scopes.map((s) => (
                         <Badge key={`${s.scope}:${s.access}`} variant="mono">
                           {s.scope}:{s.access}
                         </Badge>
                       ))}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-2xs text-fg-muted">
+                    <td className="text-right font-mono text-2xs text-fg-muted">
                       {formatRelativeTime(sa.lastUsedAt)}
                     </td>
                   </tr>
@@ -478,32 +476,30 @@ export function AccessView() {
                 Generate Key
               </Button>
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">Label &amp; Key Preview</th>
-                  <th className="px-3 py-2">Properties</th>
-                  <th className="px-3 py-2">Scopes</th>
-                  <th className="px-3 py-2">Uses</th>
-                  <th className="px-4 py-2 text-right">Status</th>
+                <tr>
+                  <th>Label &amp; Key Preview</th>
+                  <th>Properties</th>
+                  <th>Scopes</th>
+                  <th>Uses</th>
+                  <th className="text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.registrationKeys.map((rk) => (
                   <tr key={rk.id} className={rk.revoked ? 'opacity-60' : ''}>
-                    <td className="px-4 py-2.5">
+                    <td>
                       <div className="font-medium text-fg">{rk.label}</div>
                       <div className="font-mono text-2xs text-fg-secondary">{rk.keyPreview}</div>
                     </td>
-                    <td className="px-3 py-2.5 space-x-1">
+                    <td className="space-x-1">
                       <Badge variant="neutral">{rk.reusable ? 'Reusable' : 'One-off'}</Badge>
                       {rk.ephemeral && <Badge variant="neutral">Ephemeral</Badge>}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-2xs">
-                      {rk.preAuthorizedScopes.join(', ')}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono">{rk.usedCount}</td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="font-mono text-2xs">{rk.preAuthorizedScopes.join(', ')}</td>
+                    <td className="font-mono">{rk.usedCount}</td>
+                    <td className="text-right">
                       {rk.revoked ? (
                         <Badge variant="error">Revoked</Badge>
                       ) : (
@@ -531,8 +527,12 @@ export function AccessView() {
           <div className="rounded-md border border-border bg-bg-elevated overflow-hidden">
             <div className="flex items-center justify-between border-b border-border bg-bg-surface px-4 py-2.5">
               <div>
-                <h2 className="text-xs font-semibold text-fg">Personal &amp; Automation API Tokens ({access.apiTokens.length})</h2>
-                <p className="text-2xs text-fg-secondary">Bearer tokens for scripting and agent automation</p>
+                <h2 className="text-xs font-semibold text-fg">
+                  Personal &amp; Automation API Tokens ({access.apiTokens.length})
+                </h2>
+                <p className="text-2xs text-fg-secondary">
+                  Bearer tokens for scripting and agent automation
+                </p>
               </div>
               <Button
                 size="xs"
@@ -547,30 +547,30 @@ export function AccessView() {
                 New Token
               </Button>
             </div>
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
-                <tr className="border-b border-border bg-bg-subtle text-2xs uppercase text-fg-secondary">
-                  <th className="px-4 py-2">Token Name</th>
-                  <th className="px-3 py-2">Prefix</th>
-                  <th className="px-3 py-2">Owner</th>
-                  <th className="px-3 py-2">Scopes</th>
-                  <th className="px-4 py-2 text-right">Last Used</th>
+                <tr>
+                  <th>Token Name</th>
+                  <th>Prefix</th>
+                  <th>Owner</th>
+                  <th>Scopes</th>
+                  <th className="text-right">Last Used</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {access.apiTokens.map((t) => (
                   <tr key={t.id}>
-                    <td className="px-4 py-2.5 font-medium text-fg">{t.name}</td>
-                    <td className="px-3 py-2.5 font-mono text-fg-secondary">{t.tokenPrefix}</td>
-                    <td className="px-3 py-2.5 font-mono">{t.owner}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="font-medium text-fg">{t.name}</td>
+                    <td className="font-mono text-fg-secondary">{t.tokenPrefix}</td>
+                    <td className="font-mono">{t.owner}</td>
+                    <td>
                       {t.scopes.map((s) => (
                         <Badge key={`${s.scope}:${s.access}`} variant="mono">
                           {s.scope}:{s.access}
                         </Badge>
                       ))}
                     </td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="text-right">
                       <div className="inline-flex items-center gap-2">
                         <span className="font-mono text-2xs text-fg-muted">
                           {formatRelativeTime(t.lastUsedAt)}
@@ -597,33 +597,33 @@ export function AccessView() {
       {/* Tab: Security Audit Logs */}
       {tab === 'audit' && (
         <div className="rounded-md border border-border bg-bg-elevated overflow-hidden">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="hsc-table">
             <thead>
-              <tr className="border-b border-border bg-bg-surface text-2xs uppercase text-fg-secondary">
-                <th className="px-4 py-2.5">Timestamp</th>
-                <th className="px-3 py-2.5">Actor</th>
-                <th className="px-3 py-2.5">Action</th>
-                <th className="px-3 py-2.5">Outcome</th>
-                <th className="px-4 py-2.5">Target &amp; Detail</th>
+              <tr>
+                <th>Timestamp</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Outcome</th>
+                <th>Target &amp; Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {access.auditLogs.map((log) => (
                 <tr key={log.id}>
-                  <td className="px-4 py-2.5 font-mono text-2xs text-fg-secondary whitespace-nowrap">
+                  <td className="font-mono text-2xs text-fg-secondary whitespace-nowrap">
                     {formatShortDate(log.timestamp)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs text-fg">
+                  <td className="font-mono text-xs text-fg">
                     <div>{log.actor}</div>
                     <div className="text-2xs text-fg-muted">{log.ipAddress}</div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-xs">{log.action}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="font-mono text-xs">{log.action}</td>
+                  <td>
                     <Badge variant={log.outcome === 'allowed' ? 'success' : 'error'}>
                       {log.outcome}
                     </Badge>
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td>
                     <div className="font-mono text-2xs text-fg">{log.target}</div>
                     <div className="text-2xs text-fg-secondary">{log.detail}</div>
                   </td>
@@ -672,7 +672,7 @@ export function AccessView() {
                 value={keyLabel}
                 onChange={(e) => setKeyLabel(e.target.value)}
                 placeholder="e.g. prod-ci-readers"
-                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
             </div>
             <div>
@@ -685,7 +685,7 @@ export function AccessView() {
                 required
                 value={keyScope}
                 onChange={(e) => setKeyScope(e.target.value)}
-                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
             </div>
             <div className="flex items-center gap-4">
@@ -734,12 +734,16 @@ export function AccessView() {
       >
         {createdTokenSecret ? (
           <div className="space-y-4 text-xs">
-            <p className="text-fg-secondary">
-              Copy this token now — it will not be shown again.
-            </p>
+            <p className="text-fg-secondary">Copy this token now — it will not be shown again.</p>
             <CopyCodeRow code={createdTokenSecret} prefix="Bearer" />
             <div className="flex justify-end">
-              <Button variant="primary" onClick={() => { setCreateTokenOpen(false); setCreatedTokenSecret(null); }}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setCreateTokenOpen(false);
+                  setCreatedTokenSecret(null);
+                }}
+              >
                 Done
               </Button>
             </div>
@@ -763,7 +767,7 @@ export function AccessView() {
                 value={tokenName}
                 onChange={(e) => setTokenName(e.target.value)}
                 placeholder="e.g. deploy-automation"
-                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
             </div>
             <div>
@@ -776,7 +780,7 @@ export function AccessView() {
                 required
                 value={tokenScope}
                 onChange={(e) => setTokenScope(e.target.value)}
-                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
             </div>
             <div>
@@ -790,7 +794,7 @@ export function AccessView() {
                 max={365}
                 value={tokenExpiryDays}
                 onChange={(e) => setTokenExpiryDays(Number(e.target.value))}
-                className="h-8 w-24 rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+                className={`${inputBase} w-24 font-mono`}
               />
             </div>
             {tokenError && (

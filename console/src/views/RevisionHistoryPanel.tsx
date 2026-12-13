@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { DiffViewer } from '../components/ui/DiffViewer';
 import { CopyButton } from '../components/ui/CopyButton';
+import { inputBase } from '../components/ui/Field';
 
 export function RevisionHistoryPanel({
   chip,
@@ -16,14 +17,14 @@ export function RevisionHistoryPanel({
   chip: Chip;
   onRestored?: () => void;
 }) {
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
   const queryClient = useQueryClient();
   const [selectedRevisionId, setSelectedRevisionId] = useState<string>(chip.currentRevisionId);
   const [compareMode, setCompareMode] = useState<'parent' | 'head'>('parent');
   const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const { data: revisions = [], isLoading } = useQuery({
-    queryKey: ['revisions', mode, chip.houseAlias, chip.stackAlias, chip.alias],
+    queryKey: ['revisions', chip.houseAlias, chip.stackAlias, chip.alias],
     queryFn: () => api.listRevisions(chip.houseAlias, chip.stackAlias, chip.alias),
   });
 
@@ -48,10 +49,10 @@ export function RevisionHistoryPanel({
     onSuccess: () => {
       setRestoreError(null);
       void queryClient.invalidateQueries({
-        queryKey: ['chips', mode, chip.houseAlias, chip.stackAlias],
+        queryKey: ['chips', chip.houseAlias, chip.stackAlias],
       });
       void queryClient.invalidateQueries({
-        queryKey: ['revisions', mode, chip.houseAlias, chip.stackAlias, chip.alias],
+        queryKey: ['revisions', chip.houseAlias, chip.stackAlias, chip.alias],
       });
       onRestored?.();
     },
@@ -69,9 +70,7 @@ export function RevisionHistoryPanel({
   }
 
   const beforeText =
-    compareMode === 'parent'
-      ? (selectedRevision?.previousContent ?? null)
-      : chip.indexContent;
+    compareMode === 'parent' ? (selectedRevision?.previousContent ?? null) : chip.indexContent;
   const beforeLabel =
     compareMode === 'parent'
       ? selectedRevision?.parentRevisionId
@@ -120,9 +119,7 @@ export function RevisionHistoryPanel({
                     <span className="font-semibold text-fg">{rev.id}</span>
                     {isHead && <Badge variant="accent">HEAD</Badge>}
                     {rev.isConflictVariant && (
-                      <Badge variant="warning">
-                        Variant &#123;{rev.conflictClientHash}&#125;
-                      </Badge>
+                      <Badge variant="warning">Variant &#123;{rev.conflictClientHash}&#125;</Badge>
                     )}
                   </div>
                   <span className="text-2xs text-fg-muted">
@@ -178,7 +175,7 @@ export function RevisionHistoryPanel({
                       aria-label="Diff comparison base"
                       value={compareMode}
                       onChange={(e) => setCompareMode(e.target.value as 'parent' | 'head')}
-                      className="h-7 rounded border border-border bg-bg px-2 text-xs text-fg"
+                      className={`${inputBase}`}
                     >
                       <option value="parent">Diff vs Parent revision</option>
                       <option value="head">Diff vs Canonical HEAD</option>

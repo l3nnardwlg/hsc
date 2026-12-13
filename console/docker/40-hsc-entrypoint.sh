@@ -4,21 +4,13 @@ set -eu
 PORT="${HSC_CONSOLE_INTERNAL_PORT:-8080}"
 API_BASE_URL="${HSC_API_BASE_URL:-/api/v1}"
 WS_URL="${HSC_WS_URL:-}"
-ENABLE_FIXTURES="${HSC_ENABLE_FIXTURES:-false}"
 BACKEND_URL="${HSC_BACKEND_URL:-}"
-
-if [ "$ENABLE_FIXTURES" = "true" ] || [ "$ENABLE_FIXTURES" = "1" ]; then
-  FIXTURES_BOOL="true"
-else
-  FIXTURES_BOOL="false"
-fi
 
 # 1. Emit runtime configuration consumed by index.html without rebuilding static assets
 cat <<EOF > /usr/share/nginx/html/runtime-config.js
 window.__HSC_RUNTIME_CONFIG__ = {
   apiBaseUrl: "${API_BASE_URL}",
-  wsBaseUrl: "${WS_URL}",
-  enableFixtures: ${FIXTURES_BOOL}
+  wsBaseUrl: "${WS_URL}"
 };
 EOF
 

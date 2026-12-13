@@ -40,22 +40,23 @@ import { DiffViewer } from '../components/ui/DiffViewer';
 import { Modal } from '../components/ui/Modal';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
 import { RevisionHistoryPanel } from './RevisionHistoryPanel';
+import { inputBase } from '../components/ui/Field';
 
 type ChipTab = 'rendered' | 'raw' | 'edit' | 'revisions' | 'conflicts';
 
-export function KnowledgeExplorerView({
-  initialTab = 'rendered',
-}: {
-  initialTab?: ChipTab;
-}) {
-  const { houseAlias = '', stackAlias, chipAlias } = useParams<{
+export function KnowledgeExplorerView({ initialTab = 'rendered' }: { initialTab?: ChipTab }) {
+  const {
+    houseAlias = '',
+    stackAlias,
+    chipAlias,
+  } = useParams<{
     houseAlias: string;
     stackAlias?: string;
     chipAlias?: string;
   }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
 
   const [treeFilter, setTreeFilter] = useState('');
   const [expandedStacks, setExpandedStacks] = useState<Record<string, boolean>>({});
@@ -85,7 +86,7 @@ export function KnowledgeExplorerView({
   const [modalError, setModalError] = useState<string | null>(null);
 
   const { data: houses = [] } = useQuery({
-    queryKey: ['houses', mode],
+    queryKey: ['houses'],
     queryFn: () => api.listHouses(),
   });
 
@@ -94,13 +95,13 @@ export function KnowledgeExplorerView({
     error: houseError,
     refetch: refetchHouse,
   } = useQuery({
-    queryKey: ['house', mode, houseAlias],
+    queryKey: ['house', houseAlias],
     queryFn: () => api.getHouse(houseAlias),
     enabled: Boolean(houseAlias),
   });
 
   const { data: stacks = [] } = useQuery({
-    queryKey: ['stacks', mode, houseAlias],
+    queryKey: ['stacks', houseAlias],
     queryFn: () => api.listStacks(houseAlias),
     enabled: Boolean(houseAlias),
   });
@@ -114,7 +115,7 @@ export function KnowledgeExplorerView({
   }, [activeStackAlias]);
 
   const { data: chipsInActiveStack = [] } = useQuery({
-    queryKey: ['chips', mode, houseAlias, activeStackAlias],
+    queryKey: ['chips', houseAlias, activeStackAlias],
     queryFn: () => api.listChips(houseAlias, activeStackAlias),
     enabled: Boolean(houseAlias && activeStackAlias),
   });
@@ -167,10 +168,10 @@ export function KnowledgeExplorerView({
       setEditError(null);
       setActiveTab('rendered');
       void queryClient.invalidateQueries({
-        queryKey: ['chips', mode, houseAlias, activeStackAlias],
+        queryKey: ['chips', houseAlias, activeStackAlias],
       });
       void queryClient.invalidateQueries({
-        queryKey: ['revisions', mode, houseAlias, activeStackAlias],
+        queryKey: ['revisions', houseAlias, activeStackAlias],
       });
     },
     onError: (err) => {
@@ -195,10 +196,12 @@ export function KnowledgeExplorerView({
       setConflictError(null);
       setActiveTab('rendered');
       void queryClient.invalidateQueries({
-        queryKey: ['chips', mode, houseAlias, activeStackAlias],
+        queryKey: ['chips', houseAlias, activeStackAlias],
       });
-      void queryClient.invalidateQueries({ queryKey: ['houses', mode] });
-      void queryClient.invalidateQueries({ queryKey: ['instance-status', mode] });
+      void queryClient.invalidateQueries({ queryKey: ['houses'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['instance-status'],
+      });
     },
     onError: (err) => {
       setConflictError(err instanceof Error ? err.message : 'Conflict resolution failed.');
@@ -218,8 +221,10 @@ export function KnowledgeExplorerView({
       setNewStackAlias('');
       setNewStackDesc('');
       setModalError(null);
-      void queryClient.invalidateQueries({ queryKey: ['stacks', mode, houseAlias] });
-      void queryClient.invalidateQueries({ queryKey: ['houses', mode] });
+      void queryClient.invalidateQueries({
+        queryKey: ['stacks', houseAlias],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['houses'] });
       navigate(
         `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(created.alias)}`,
       );
@@ -243,9 +248,11 @@ export function KnowledgeExplorerView({
       setNewChipSummary('');
       setModalError(null);
       void queryClient.invalidateQueries({
-        queryKey: ['chips', mode, houseAlias, activeStackAlias],
+        queryKey: ['chips', houseAlias, activeStackAlias],
       });
-      void queryClient.invalidateQueries({ queryKey: ['stacks', mode, houseAlias] });
+      void queryClient.invalidateQueries({
+        queryKey: ['stacks', houseAlias],
+      });
       navigate(
         `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(activeStackAlias)}/chips/${encodeURIComponent(created.alias)}`,
       );
@@ -406,7 +413,7 @@ export function KnowledgeExplorerView({
                 onChange={(e) => setTreeFilter(e.target.value)}
                 placeholder="Filter Chips in Stack..."
                 aria-label="Filter Chips in Stack"
-                className="h-7 w-full rounded border border-border bg-bg pl-7 pr-2 text-xs text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+                className={`${inputBase} w-full`}
               />
             </div>
           </div>
@@ -502,7 +509,10 @@ export function KnowledgeExplorerView({
             <div className="border-t border-border bg-bg-subtle p-2.5 space-y-1.5 text-2xs text-fg-secondary">
               <div className="flex items-center justify-between font-mono">
                 <span>Brain Sync context</span>
-                <span className="text-fg">{activeStackObj.subscribedClientsCount} clients · {activeStackObj.activeAgentsCount} agents</span>
+                <span className="text-fg">
+                  {activeStackObj.subscribedClientsCount} clients ·{' '}
+                  {activeStackObj.activeAgentsCount} agents
+                </span>
               </div>
               <CopyCodeRow
                 prefix="$"
@@ -526,11 +536,7 @@ export function KnowledgeExplorerView({
               </p>
               {activeStackAlias && (
                 <div className="mt-4">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => setNewChipModalOpen(true)}
-                  >
+                  <Button size="sm" variant="primary" onClick={() => setNewChipModalOpen(true)}>
                     <Plus className="h-3.5 w-3.5" />
                     Create Chip
                   </Button>
@@ -642,11 +648,7 @@ export function KnowledgeExplorerView({
                         {selectedChip.conflictVariants.map((v) => v.variantAddress).join(' · ')}
                       </div>
                     </div>
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      onClick={() => setActiveTab('conflicts')}
-                    >
+                    <Button size="xs" variant="secondary" onClick={() => setActiveTab('conflicts')}>
                       <GitMerge className="h-3.5 w-3.5" />
                       Inspect &amp; resolve variants
                     </Button>
@@ -720,7 +722,7 @@ export function KnowledgeExplorerView({
                             onChange={(e) => setCommitSummary(e.target.value)}
                             placeholder="Describe knowledge change (revision summary)..."
                             aria-label="Revision summary"
-                            className="h-8 flex-1 min-w-[220px] rounded border border-border bg-bg px-2.5 text-xs text-fg focus:border-accent focus:outline-none"
+                            className={`${inputBase} flex-1 min-w-[220px]`}
                           />
                           <Button
                             variant="secondary"
@@ -767,8 +769,9 @@ export function KnowledgeExplorerView({
                       <p className="text-fg-secondary">
                         Canonical address{' '}
                         <code className="font-mono text-fg">{selectedChip.canonicalAddress}</code>{' '}
-                        remained pinned at <code className="font-mono">{selectedChip.currentRevisionId}</code>{' '}
-                        while competing edits were preserved under client-attributed addresses.
+                        remained pinned at{' '}
+                        <code className="font-mono">{selectedChip.currentRevisionId}</code> while
+                        competing edits were preserved under client-attributed addresses.
                       </p>
                     </div>
 
@@ -856,7 +859,7 @@ export function KnowledgeExplorerView({
                           onChange={(e) => setResolutionSummary(e.target.value)}
                           placeholder="Resolution summary..."
                           aria-label="Conflict resolution summary"
-                          className="h-8 flex-1 rounded border border-border bg-bg px-2.5 text-xs text-fg"
+                          className={`${inputBase} flex-1`}
                         />
                         <Button
                           variant="primary"
@@ -960,7 +963,7 @@ export function KnowledgeExplorerView({
               value={newStackAlias}
               onChange={(e) => setNewStackAlias(e.target.value)}
               placeholder="e.g. Auth.v3 or Experiments_01"
-              className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+              className={`${inputBase} w-full font-mono`}
             />
           </div>
           <div>
@@ -971,7 +974,7 @@ export function KnowledgeExplorerView({
               id="stack-parent"
               value={newStackParent}
               onChange={(e) => setNewStackParent(e.target.value)}
-              className="h-8 w-full rounded border border-border bg-bg px-2 text-xs text-fg"
+              className={`${inputBase} w-full`}
             >
               <option value="">Empty Stack</option>
               {stacks.map((s) => (
@@ -991,7 +994,7 @@ export function KnowledgeExplorerView({
               value={newStackDesc}
               onChange={(e) => setNewStackDesc(e.target.value)}
               placeholder="Version scope and intent..."
-              className="h-8 w-full rounded border border-border bg-bg px-2.5 text-xs text-fg"
+              className={`${inputBase} w-full`}
             />
           </div>
           {modalError && (
@@ -1040,8 +1043,8 @@ export function KnowledgeExplorerView({
               required
               value={newChipAlias}
               onChange={(e) => setNewChipAlias(e.target.value)}
-              placeholder='e.g. Rate Limiting Policy or decision'
-              className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+              placeholder="e.g. Rate Limiting Policy or decision"
+              className={`${inputBase} w-full font-mono`}
             />
             {newChipAlias.trim() && (
               <p className="mt-1 font-mono text-2xs text-fg-secondary">
@@ -1071,7 +1074,7 @@ export function KnowledgeExplorerView({
               value={newChipSummary}
               onChange={(e) => setNewChipSummary(e.target.value)}
               placeholder="Document initial decision..."
-              className="h-8 w-full rounded border border-border bg-bg px-2.5 text-xs text-fg"
+              className={`${inputBase} w-full`}
             />
           </div>
           {modalError && (

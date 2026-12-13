@@ -66,7 +66,7 @@ Vite + React 18 + React Router + TanStack Query + Tailwind.
 | Onboarding | `src/views/OnboardingView.tsx` | ✅ Wired |
 | **Login** | — | ❌ Missing — no `/login` route or `LoginView` component |
 
-API layer: `src/api/contract.ts` (interface), `src/api/httpClient.ts` (live), `src/api/devFixtureClient.ts` (fixture stubs).
+API layer: `src/api/contract.ts` (interface), `src/api/httpClient.ts` (live HTTP + WebSocket). There are no fixture or mock adapters.
 
 ---
 

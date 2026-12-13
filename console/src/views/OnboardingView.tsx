@@ -8,6 +8,7 @@ import { formatHouseAddress, validateHouseAlias, validateStackAlias } from '../l
 import { Button } from '../components/ui/Button';
 import { CopyCodeRow } from '../components/ui/CopyButton';
 import { Badge } from '../components/ui/Badge';
+import { inputBase } from '../components/ui/Field';
 
 const STEPS = [
   'Welcome',
@@ -19,7 +20,7 @@ const STEPS = [
 ] as const;
 
 export function OnboardingView() {
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -71,7 +72,7 @@ export function OnboardingView() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl py-4 space-y-6">
+    <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10 sm:py-14">
       {/* Progress Stepper */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
         {STEPS.map((label, idx) => {
@@ -92,7 +93,7 @@ export function OnboardingView() {
               <span
                 className={clsx(
                   'flex h-5 w-5 items-center justify-center rounded-full border font-mono text-2xs',
-                  current && 'border-fg bg-fg text-fg-inverse',
+                  current && 'border-accent-solid bg-accent-solid text-accent-fg',
                   done && 'border-status-success bg-status-success-bg text-status-success',
                   !current && !done && 'border-border bg-bg-surface text-fg-muted',
                 )}
@@ -106,26 +107,24 @@ export function OnboardingView() {
       </div>
 
       {/* Step Card */}
-      <div className="rounded-md border border-border bg-bg-elevated p-6 space-y-5 text-xs">
+      <div className="space-y-6 rounded-lg border border-border bg-bg-elevated p-6 text-xs shadow-sm sm:p-8">
         {step === 0 && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <Badge variant="mono">AGF HSC · Self-Hosted Setup</Badge>
-              {mode === 'dev-fixtures' && <Badge variant="warning">Dev Fixture Preview</Badge>}
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-fg">
-                Welcome to AGF HSC
-              </h1>
-              <p className="mt-1 text-sm font-medium text-fg">
-                Git for code. HSC for knowledge.
-              </p>
+              <h1 className="text-lg font-semibold text-fg">Welcome to AGF HSC</h1>
+              <p className="mt-1 text-sm font-medium text-fg">Git for code. HSC for knowledge.</p>
               <p className="mt-2 text-fg-secondary leading-relaxed">
                 This console manages your independent HSC server. Knowledge is organized into{' '}
-                <strong className="text-fg">Houses</strong> (<code className="font-mono">/H&#123;&#125;</code>),
-                versioned <strong className="text-fg">Stacks</strong> (<code className="font-mono">/S&#123;&#125;</code>),
-                and addressable <strong className="text-fg">Chips</strong> (<code className="font-mono">/C&#123;&#125;/I</code>)
-                synchronized across developer clients and AI agents over persistent WebSockets.
+                <strong className="text-fg">Houses</strong> (
+                <code className="font-mono">/H&#123;&#125;</code>), versioned{' '}
+                <strong className="text-fg">Stacks</strong> (
+                <code className="font-mono">/S&#123;&#125;</code>), and addressable{' '}
+                <strong className="text-fg">Chips</strong> (
+                <code className="font-mono">/C&#123;&#125;/I</code>) synchronized across developer
+                clients and AI agents over persistent WebSockets.
               </p>
             </div>
             <div className="flex items-start gap-2.5 rounded border border-border bg-bg-surface p-3">
@@ -156,7 +155,7 @@ export function OnboardingView() {
                 value={instanceName}
                 onChange={(e) => setInstanceName(e.target.value)}
                 placeholder="hsc.internal.lan"
-                className="h-9 w-full rounded border border-border bg-bg px-3 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
               <p className="mt-1.5 text-2xs text-fg-secondary">
                 Detected browser origin: <code className="font-mono text-fg">{serverOrigin}</code>
@@ -183,7 +182,7 @@ export function OnboardingView() {
                   type="text"
                   value={adminDisplayName}
                   onChange={(e) => setAdminDisplayName(e.target.value)}
-                  className="h-9 w-full rounded border border-border bg-bg px-3 text-xs text-fg"
+                  className={`${inputBase} w-full`}
                 />
               </div>
               <div>
@@ -195,7 +194,7 @@ export function OnboardingView() {
                   type="text"
                   value={adminHandle}
                   onChange={(e) => setAdminHandle(e.target.value)}
-                  className="h-9 w-full rounded border border-border bg-bg px-3 font-mono text-xs text-fg"
+                  className={`${inputBase} w-full font-mono`}
                 />
               </div>
             </div>
@@ -219,15 +218,13 @@ export function OnboardingView() {
                 type="text"
                 value={firstHouseAlias}
                 onChange={(e) => setFirstHouseAlias(e.target.value)}
-                className="h-9 w-full rounded border border-border bg-bg px-3 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
               <div className="mt-1 flex items-center justify-between text-2xs">
                 <span className="font-mono text-fg-secondary">
                   Address: {formatHouseAddress(firstHouseAlias || 'house')}
                 </span>
-                {!houseCheck.valid && (
-                  <span className="text-status-error">{houseCheck.error}</span>
-                )}
+                {!houseCheck.valid && <span className="text-status-error">{houseCheck.error}</span>}
               </div>
             </div>
             <div>
@@ -239,7 +236,7 @@ export function OnboardingView() {
                 type="text"
                 value={firstStackAlias}
                 onChange={(e) => setFirstStackAlias(e.target.value)}
-                className="h-9 w-full rounded border border-border bg-bg px-3 font-mono text-xs text-fg"
+                className={`${inputBase} w-full font-mono`}
               />
             </div>
             <div>
@@ -251,7 +248,7 @@ export function OnboardingView() {
                 type="text"
                 value={firstHouseDescription}
                 onChange={(e) => setFirstHouseDescription(e.target.value)}
-                className="h-9 w-full rounded border border-border bg-bg px-3 text-xs text-fg"
+                className={`${inputBase} w-full`}
               />
             </div>
           </div>
@@ -274,7 +271,9 @@ export function OnboardingView() {
               <CopyCodeRow prefix="$" code={`hsc connect --server ${serverOrigin}`} />
             </div>
             <div className="space-y-2">
-              <div className="font-medium text-fg">2. Verify status and subscribe to your Stack</div>
+              <div className="font-medium text-fg">
+                2. Verify status and subscribe to your Stack
+              </div>
               <CopyCodeRow prefix="$" code="hsc status" />
               <CopyCodeRow
                 prefix="$"
@@ -306,7 +305,8 @@ export function OnboardingView() {
               <div className="flex justify-between py-2">
                 <span className="text-fg-secondary">Initial HSCI Context</span>
                 <span className="text-fg">
-                  /H&#123;{houseCheck.normalized}&#125;/S&#123;{stackCheck.normalized}&#125;
+                  /H&#123;{houseCheck.normalized}&#125;/S&#123;
+                  {stackCheck.normalized}&#125;
                 </span>
               </div>
             </div>

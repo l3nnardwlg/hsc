@@ -37,7 +37,6 @@ declare global {
     __HSC_RUNTIME_CONFIG__?: {
       apiBaseUrl?: string;
       wsBaseUrl?: string;
-      enableFixtures?: boolean;
     };
   }
 }
@@ -61,7 +60,6 @@ function resolveWsUrl(): string {
 }
 
 export class HttpHscApiClient implements HscApiClient {
-  public readonly mode = 'live' as const;
   private readonly baseUrl: string;
 
   constructor(baseUrl = resolveApiBaseUrl()) {
@@ -138,12 +136,6 @@ export class HttpHscApiClient implements HscApiClient {
           serverConnectivity: 'offline',
           wsSyncConnectivity: 'disconnected',
           syncIntervalMs: 3000,
-          dataSourceMode: 'live',
-          fixturesAvailable: Boolean(
-            import.meta.env.DEV ||
-              import.meta.env.VITE_HSC_ENABLE_FIXTURES === 'true' ||
-              (typeof window !== 'undefined' && window.__HSC_RUNTIME_CONFIG__?.enableFixtures),
-          ),
           onboardingRequired: false,
           currentUser: {
             displayName: 'Unauthenticated',

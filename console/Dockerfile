@@ -24,8 +24,7 @@ RUN sed -i 's/\r$//' /docker-entrypoint.d/40-hsc-entrypoint.sh \
 ENV HSC_CONSOLE_INTERNAL_PORT=8080 \
     HSC_API_BASE_URL=/api/v1 \
     HSC_WS_URL= \
-    HSC_BACKEND_URL= \
-    HSC_ENABLE_FIXTURES=false
+    HSC_BACKEND_URL=
 
 EXPOSE 8080
 

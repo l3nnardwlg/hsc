@@ -192,8 +192,6 @@ func (h *Handler) buildStatusResponse(r *http.Request, p acl.Principal) map[stri
 		"serverConnectivity": "online",
 		"wsSyncConnectivity": wsState,
 		"syncIntervalMs":     h.cfg.Sync.TickIntervalMs,
-		"dataSourceMode":     "live",
-		"fixturesAvailable":  false,
 		"onboardingRequired": onboardingReq,
 		"authenticated":      p.Authenticated,
 		"currentUser": map[string]interface{}{
