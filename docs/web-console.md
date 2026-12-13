@@ -126,5 +126,19 @@ npm test
 npm run build
 ```
 
-### Serving Static Assets in Self-Hosted Production
-Serve `console/dist/` from the `hsc` Go/Rust server binary or reverse proxy (`caddy` / `nginx`) with SPA fallback to `index.html`, forwarding `/api/v1/*` and WebSocket upgrades on `/api/v1/sync` to the HSC server daemon.
+### One-Command Self-Hosted Docker Deployment
+
+From the repository root, run:
+
+```bash
+docker compose up -d
+```
+
+This builds [`console/Dockerfile`](../console/Dockerfile) (`node:20-alpine` build stage → `nginx:1.27-alpine` static runtime with zero Node.js in production) and exposes the console on `http://localhost:8480` (configurable via `HSC_CONSOLE_PORT`):
+
+- **Connected to an HSC Server Daemon**: Set `HSC_BACKEND_URL=http://hsc-server:8480` so Nginx proxies `/api/v1/*` REST requests and upgrades `/api/v1/sync` persistent Brain Sync WebSocket connections automatically.
+- **Standalone Container (Before `server/` is Deployed)**: When `HSC_BACKEND_URL` is unset, `/api/v1/*` returns structured JSON `503 BACKEND_NOT_CONFIGURED` instead of failing upstream DNS startup. To evaluate the UI with isolated RFC-0001 fixtures inside Docker without rebuilding the image, run `HSC_ENABLE_FIXTURES=true docker compose up -d`.
+- **Healthcheck**: Built-in `GET /healthz` endpoint monitored by Docker `HEALTHCHECK`.
+
+### Serving Static Assets Directly from `hsc` Binary or External Proxy
+Alternatively, serve `console/dist/` directly from the `hsc` Go/Rust server binary or reverse proxy (`caddy` / `nginx`) with SPA fallback to `index.html`, forwarding `/api/v1/*` and WebSocket upgrades on `/api/v1/sync` to the HSC server daemon.

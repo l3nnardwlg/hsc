@@ -2,6 +2,32 @@
 
 Self-hosted administration and knowledge exploration console for **AGF HSC** (*Git for code. HSC for knowledge.*).
 
+## One-Command Docker Deployment
+
+From the repository root (`hsc/`):
+
+```bash
+docker compose up -d
+```
+
+The console is served at `http://localhost:8480` inside a lightweight `nginx:1.27-alpine` static container (no Node.js runtime in production).
+
+### Runtime Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `HSC_CONSOLE_PORT` | `8480` | Host port mapped to the console container |
+| `HSC_BACKEND_URL` | *(empty)* | Upstream HSC server URL for `/api/v1/*` and WebSocket `/api/v1/sync` (e.g. `http://hsc-server:8480`) |
+| `HSC_ENABLE_FIXTURES` | `false` | Set to `true` for standalone preview/evaluation of isolated RFC-0001 development fixtures |
+| `HSC_API_BASE_URL` | `/api/v1` | Browser REST base path injected into `/runtime-config.js` |
+| `HSC_WS_URL` | *(auto)* | Optional explicit Brain Sync WebSocket URL |
+
+Example standalone preview with isolated RFC-0001 fixtures enabled:
+
+```bash
+HSC_ENABLE_FIXTURES=true docker compose up -d
+```
+
 ## Local Development
 
 ```bash

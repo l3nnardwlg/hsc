@@ -17,7 +17,11 @@ interface ApiContextValue {
 const MODE_STORAGE_KEY = 'hsc.console.data_mode';
 
 function areFixturesPermitted(): boolean {
-  return Boolean(import.meta.env.DEV || import.meta.env.VITE_HSC_ENABLE_FIXTURES === 'true');
+  const runtimeEnabled =
+    typeof window !== 'undefined' && Boolean(window.__HSC_RUNTIME_CONFIG__?.enableFixtures);
+  return Boolean(
+    import.meta.env.DEV || import.meta.env.VITE_HSC_ENABLE_FIXTURES === 'true' || runtimeEnabled,
+  );
 }
 
 const ApiContext = createContext<ApiContextValue | null>(null);

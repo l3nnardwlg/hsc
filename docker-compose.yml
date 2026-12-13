@@ -1,0 +1,17 @@
+services:
+  hsc-console:
+    build:
+      context: ./console
+      dockerfile: Dockerfile
+    image: agf/hsc-console:0.1.0
+    container_name: hsc-console
+    ports:
+      - "${HSC_CONSOLE_PORT:-8480}:8080"
+    environment:
+      # Point to your self-hosted HSC backend daemon when deployed (e.g. http://hsc-server:8480)
+      HSC_BACKEND_URL: "${HSC_BACKEND_URL:-}"
+      # Keep false in production; set HSC_ENABLE_FIXTURES=true to inspect isolated RFC-0001 fixtures
+      HSC_ENABLE_FIXTURES: "${HSC_ENABLE_FIXTURES:-false}"
+      HSC_API_BASE_URL: "${HSC_API_BASE_URL:-/api/v1}"
+      HSC_WS_URL: "${HSC_WS_URL:-}"
+    restart: unless-stopped

@@ -31,6 +31,7 @@ declare global {
     __HSC_RUNTIME_CONFIG__?: {
       apiBaseUrl?: string;
       wsBaseUrl?: string;
+      enableFixtures?: boolean;
     };
   }
 }
@@ -132,8 +133,11 @@ export class HttpHscApiClient implements HscApiClient {
           wsSyncConnectivity: 'disconnected',
           syncIntervalMs: 3000,
           dataSourceMode: 'live',
-          fixturesAvailable:
-            import.meta.env.DEV || import.meta.env.VITE_HSC_ENABLE_FIXTURES === 'true',
+          fixturesAvailable: Boolean(
+            import.meta.env.DEV ||
+              import.meta.env.VITE_HSC_ENABLE_FIXTURES === 'true' ||
+              (typeof window !== 'undefined' && window.__HSC_RUNTIME_CONFIG__?.enableFixtures),
+          ),
           onboardingRequired: false,
           currentUser: {
             displayName: 'Unauthenticated',
