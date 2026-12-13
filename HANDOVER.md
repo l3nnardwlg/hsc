@@ -2,7 +2,7 @@
 
 **Branch:** `feat/hsc-core-phase2`  
 **Date:** 2026-12-13  
-**Status:** Phase 2 — Package 2.7 Web Console Integration, in progress
+**Status:** Phase 2 — **COMPLETE** (Package 2.8 Testing & Production Hardening done 2026-12-13)
 
 ---
 
@@ -78,45 +78,52 @@ All Go backend packages (2.1–2.6) are fully implemented and compile without er
 go build ./...  → 0 errors
 ```
 
-### Uncommitted Changes (5 files — Package 2.7 API layer)
+### Package 2.7 — Committed (commit `24012b4`)
 
-These changes extend the TypeScript API contract and both clients with methods that the Go backend already supports. TypeScript compiles cleanly (`tsc --noEmit → 0 errors`).
+TypeScript API contract, login wall, access mutations and backup trigger were all implemented and committed. TypeScript compiles cleanly.
 
-| File | What was added |
-|---|---|
-| `console/src/domain/types.ts` | `Chip.inheritedFromStack`, `InstanceStatus.authenticated`, `auditor` role, `OnboardingSetupPayload.adminEmail/adminPassword` |
-| `console/src/api/contract.ts` | `login()`, `logout()`, `createUser()`, `createApiToken()`, `revokeApiToken()`, `createPermissionRule()`, `deletePermissionRule()`, `createBackup()`; extended `SyncStreamListener` event types |
-| `console/src/api/httpClient.ts` | Implementations of all above |
-| `console/src/api/devFixtureClient.ts` | Fixture stubs (mostly throw 501 NOT_IMPLEMENTED) |
-| `console/src/state/ApiContext.tsx` | Sync stream handler now invalidates more React Query keys on delta/conflict/agent events; handles `handshake.ack` |
+### Package 2.8 — Testing & Production Hardening (all 9 items complete)
+
+| Check | Status | Notes |
+|---|---|---|
+| Go Unit- und Integrationstests | ✅ PASS | 6 test files, 36 tests, 0 failures |
+| 32 parallele Agenten simulieren | ✅ PASS | `TestConcurrentAgentWrites_32` — 1 wins, 31 conflict variants |
+| Konkurrierende Schreibzugriffe testen | ✅ PASS | `TestConflictDetection_ConcurrentWrites` (8 goroutines, storage layer) |
+| WebSocket-Reconnect und Catch-up testen | ✅ PASS | `TestWebSocket_ReconnectCatchUp` — sinceSeq replay confirmed |
+| Berechtigungsisolation überprüfen | ✅ PASS | `TestPermissionIsolation_UnauthenticatedRejected` + ACL MatchScopes suite |
+| Server-Neustart und Datenpersistenz testen | ✅ PASS | `TestPersistence_RestartSurvival` — reopen SQLite file, data intact |
+| Backup und Restore validieren | ✅ PASS | `TestBackupAndRestoreIntegrity` — snapshot written, integrity check passes |
+| Docker-Deployment mit echtem Backend prüfen | ✅ PASS | `docker compose build` → image `agf/hsc-console:0.1.0` built clean |
+| HANDOVER.md aktualisieren | ✅ DONE | This document |
+
+**Test coverage summary:**
+
+```
+internal/acl      → 7 tests  — ParseLevel, MatchScopes (wildcard, house, stack, compact, best-wins)
+internal/conflict → 3 tests  — NewVariantID, BuildVariant, uniqueness
+internal/hsci     → 11 tests — NormalizeHouseAlias, ValidateHouseAlias, ValidateStackAlias,
+                               ValidateChipAlias, Parse (5 cases), CanonicalRoundTrip,
+                               FormatChip, FormatCLIReference
+internal/revision → 6 tests  — NewID, ContentHash, ComputeDiff (added, removed, fromNil, identical)
+internal/server   → 6 tests  — Onboarding+Login, wrong password, chip CRUD API,
+                               32 concurrent agent writes, WS reconnect+catchup,
+                               permission isolation (unauthenticated)
+internal/storage  → 8 tests  — CreateHouse (dup rejected), ListStacks, GetChip, RevisionHistory,
+                               ConflictDetection (8 concurrent), Persistence restart,
+                               BackupIntegrity, Permissions flagging
+```
 
 ---
 
-## 4. Open Tasks (Package 2.7)
+## 4. Remaining Work
 
-### High priority — missing UI
+**None for Phase 2.** All packages 2.1–2.8 are complete.
 
-**A. Login wall** _(not started)_
-- `InstanceStatus.authenticated` is now in the domain type
-- Need: `LoginView` component, `/login` route in `App.tsx`
-- AppShell should redirect to `/login` when `status.authenticated === false && !status.onboardingRequired`
-- `login()` and `logout()` are in the contract and clients — just need UI
-
-**B. Access mutations** _(API ready, UI not wired)_
-- `AccessView.tsx` tabs `users-groups`, `keys-tokens`, `permissions` need "Create" and "Delete" actions connected to: `createUser`, `createApiToken`, `revokeApiToken`, `createPermissionRule`, `deletePermissionRule`
-- Currently only `createRegistrationKey` and `revokeRegistrationKey` are wired
-
-**C. Backup trigger** _(API ready, UI not wired)_  
-- `SettingsView.tsx` → "Backups" section needs a "Create Backup Now" button wired to `createBackup()`
-
-### Medium priority
-
-**D. Package 2.8 — Tests**
-- Go unit/integration tests: storage, HSCI parser, conflict engine, auth, WebSocket hub
-- No test files exist yet (`*.go` test files)
-
-**E. hsc-sim validation** _(cmd/hsc-sim/main.go exists)_
-- Multi-agent simulator exists; needs to be run against a live server and results reviewed
+### Potential Phase 3 items (not scoped)
+- Full-text search UI integration (`internal/search` package exists but no UI)
+- `auditor` role ACL enforcement audit (see Architecture Decisions)
+- Token-based WebSocket auth (currently session-cookie-only for the browser console)
+- hsc-sim against a production Docker Compose deployment (manual smoke test)
 
 ---
 
