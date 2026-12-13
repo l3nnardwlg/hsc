@@ -21,8 +21,8 @@ import { parseHsciAddress } from '../lib/hsci';
 import { Badge, StatusDot } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
-import { SearchInput, inputBase } from '../components/ui/Field';
-import { PageHeader } from '../components/ui/Layout';
+import { SearchInput, Select } from '../components/ui/Field';
+import { Card, EmptyState, PageHeader, SkeletonRows, Toolbar } from '../components/ui/Layout';
 
 const EVENT_TYPE_OPTIONS: Array<{
   value: ActivityEventType | 'all';
@@ -74,6 +74,7 @@ export function ActivityView() {
 
   const allItems = data?.pages.flatMap((p) => p.items) ?? [];
   const totalCount = data?.pages[0]?.total ?? 0;
+  const hasFilters = Boolean(search.trim() || houseFilter || eventType !== 'all');
 
   const renderEventIcon = (type: ActivityEventType) => {
     switch (type) {
@@ -103,22 +104,22 @@ export function ActivityView() {
     <div className="space-y-5">
       <PageHeader
         title={
-          <span className="flex flex-wrap items-center gap-3">
-            Activity
-            <Badge variant="neutral">{totalCount} events</Badge>
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span>Activity</span>
+            {!isLoading && <Badge variant="mono">{totalCount} events</Badge>}
           </span>
         }
-        description="Chronological ledger of HSCI knowledge mutations, Brain Sync revisions, client pairing, agent registrations and conflict events."
+        description="Chronological ledger of HSCI knowledge mutations, Brain Sync revisions, client pairing, agent registrations, and conflict events."
         actions={
           <>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-surface px-3 py-1.5 text-2xs text-fg-secondary">
+            <div className="inline-flex h-9 items-center gap-2 rounded border border-border bg-bg-surface px-3 text-2xs text-fg-secondary">
               <StatusDot
                 tone={!livePaused && wsStreamState === 'connected' ? 'success' : 'neutral'}
                 pulse={!livePaused && wsStreamState === 'connected'}
               />
               <span>{livePaused ? 'Stream paused' : `Stream ${wsStreamState}`}</span>
             </div>
-            <Button onClick={() => setLivePaused((p) => !p)}>
+            <Button variant="secondary" onClick={() => setLivePaused((p) => !p)}>
               {livePaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
               {livePaused ? 'Resume' : 'Pause'}
             </Button>
@@ -126,57 +127,75 @@ export function ActivityView() {
         }
       />
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          wrapperClassName="flex-1 min-w-[220px] max-w-sm"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter activity by summary, address, actor, revision..."
-          aria-label="Filter activity events"
-        />
+      <Toolbar>
+        <div className="flex min-w-[240px] flex-1 flex-wrap items-center gap-2">
+          <SearchInput
+            enableSlashShortcut
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch('')}
+            placeholder="Filter activity by summary, address, actor, revision…"
+            aria-label="Filter activity events"
+          />
 
-        <select
-          aria-label="Filter by event type"
-          value={eventType}
-          onChange={(e) => setEventType(e.target.value as ActivityEventType | 'all')}
-          className={`${inputBase}`}
-        >
-          {EVENT_TYPE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          <Select
+            aria-label="Filter by event type"
+            value={eventType}
+            onChange={(e) => setEventType(e.target.value as ActivityEventType | 'all')}
+          >
+            {EVENT_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
 
-        <select
-          aria-label="Filter activity by House"
-          value={houseFilter}
-          onChange={(e) => setHouseFilter(e.target.value)}
-          className={`${inputBase} font-mono`}
-        >
-          <option value="">All Houses</option>
-          {houses.map((h) => (
-            <option key={h.alias} value={h.alias}>
-              /H&#123;{h.alias}&#125;
-            </option>
-          ))}
-        </select>
-      </div>
+          <Select
+            aria-label="Filter activity by House"
+            mono
+            value={houseFilter}
+            onChange={(e) => setHouseFilter(e.target.value)}
+          >
+            <option value="">All Houses</option>
+            {houses.map((h) => (
+              <option key={h.alias} value={h.alias}>
+                /H&#123;{h.alias}&#125;
+              </option>
+            ))}
+          </Select>
+        </div>
+      </Toolbar>
 
       {error ? (
         <ApiErrorBanner error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <div className="rounded-md border border-border bg-bg-elevated p-6 text-center text-xs text-fg-secondary">
-          Loading activity stream...
-        </div>
+        <SkeletonRows rows={5} />
       ) : allItems.length === 0 ? (
-        <div className="rounded-md border border-border bg-bg-elevated py-12 text-center">
-          <Activity className="mx-auto h-6 w-6 text-fg-muted" />
-          <p className="mt-2 text-xs text-fg-secondary">No activity events match your filter.</p>
-        </div>
+        <EmptyState
+          icon={Activity}
+          title={hasFilters ? 'No activity events match your filter' : 'No activity recorded yet'}
+          description={
+            hasFilters
+              ? 'Adjust or reset your event type, House, or keyword filter.'
+              : 'Events appear automatically as Houses, Stacks, and Chips are created or synchronized.'
+          }
+          actions={
+            hasFilters ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearch('');
+                  setHouseFilter('');
+                  setEventType('all');
+                }}
+              >
+                Reset filters
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="rounded-md border border-border bg-bg-elevated divide-y divide-border">
+        <Card className="divide-y divide-border">
           {allItems.map((evt) => {
             const parsed = evt.hsciAddress ? parseHsciAddress(evt.hsciAddress) : null;
             const explorerLink =
@@ -191,13 +210,13 @@ export function ActivityView() {
             return (
               <div
                 key={evt.id}
-                className="flex items-start justify-between gap-4 px-4 py-3 text-xs hover:bg-bg-subtle transition-colors"
+                className="flex items-start justify-between gap-4 px-4 py-3 text-xs transition-colors hover:bg-bg-hover/40"
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="mt-0.5 rounded border border-border bg-bg-surface p-1.5 shrink-0">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="mt-0.5 shrink-0 rounded border border-border bg-bg-surface p-1.5">
                     {renderEventIcon(evt.type)}
                   </div>
-                  <div className="space-y-1 min-w-0">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant={
@@ -214,11 +233,11 @@ export function ActivityView() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-fg-secondary">
-                      <span>actor: {evt.actor.handle}</span>
+                      <span>actor: @{evt.actor.handle}</span>
                       {evt.revisionId && <span>rev: {evt.revisionId}</span>}
                       {evt.hsciAddress &&
                         (explorerLink ? (
-                          <Link to={explorerLink} className="text-accent hover:underline truncate">
+                          <Link to={explorerLink} className="truncate text-accent hover:underline">
                             {evt.hsciAddress}
                           </Link>
                         ) : (
@@ -228,7 +247,7 @@ export function ActivityView() {
                   </div>
                 </div>
 
-                <div className="shrink-0 text-right font-mono text-2xs text-fg-muted whitespace-nowrap">
+                <div className="shrink-0 whitespace-nowrap text-right font-mono text-2xs text-fg-muted">
                   <div>{formatRelativeTime(evt.timestamp)}</div>
                   <div>{formatShortDate(evt.timestamp).slice(11)}</div>
                 </div>
@@ -237,7 +256,7 @@ export function ActivityView() {
           })}
 
           {hasNextPage && (
-            <div className="p-3 text-center bg-bg-surface">
+            <div className="bg-bg-surface p-3 text-center">
               <Button
                 size="sm"
                 variant="secondary"
@@ -245,12 +264,12 @@ export function ActivityView() {
                 onClick={() => void fetchNextPage()}
               >
                 {isFetchingNextPage
-                  ? 'Loading older events...'
+                  ? 'Loading older events…'
                   : `Load more events (${allItems.length} of ${totalCount} shown)`}
               </Button>
             </div>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

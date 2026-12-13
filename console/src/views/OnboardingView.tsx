@@ -65,9 +65,7 @@ export function OnboardingView() {
       // shell's first-run gate sees onboardingRequired=false before we leave this page.
       queryClient.setQueryData(['instance-status'], status);
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'instance-status' });
-      navigate(
-        `/houses/${encodeURIComponent(houseCheck.normalized)}/stacks/${encodeURIComponent(stackCheck.normalized)}`,
-      );
+      navigate('/overview');
     },
     onError: (err) => {
       setSubmitError(err instanceof Error ? err.message : 'Onboarding request failed.');
