@@ -74,12 +74,6 @@ export function GlobalSearchModal({
         route: "/settings",
         kind: "nav" as const,
       },
-      {
-        title: "First-Run Onboarding",
-        subtitle: "Launch self-hosted setup and client pairing wizard",
-        route: "/onboarding",
-        kind: "nav" as const,
-      },
     ],
     [],
   );

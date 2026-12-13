@@ -34,6 +34,7 @@ export function OnboardingView() {
   const [adminHandle, setAdminHandle] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
+  const [adminPasswordConfirm, setAdminPasswordConfirm] = useState('');
   const [firstHouseAlias, setFirstHouseAlias] = useState('workspace');
   const [firstHouseDescription, setFirstHouseDescription] = useState(
     'Shared architecture decisions and multi-agent engineering context.',
@@ -59,8 +60,11 @@ export function OnboardingView() {
         firstHouseDescription,
         firstStackAlias: stackCheck.normalized,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries();
+    onSuccess: (status) => {
+      // The response is the fresh, authenticated instance status. Seed the cache with it so the
+      // shell's first-run gate sees onboardingRequired=false before we leave this page.
+      queryClient.setQueryData(['instance-status'], status);
+      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'instance-status' });
       navigate(
         `/houses/${encodeURIComponent(houseCheck.normalized)}/stacks/${encodeURIComponent(stackCheck.normalized)}`,
       );
@@ -76,7 +80,8 @@ export function OnboardingView() {
       return (
         adminHandle.trim().length > 0 &&
         adminDisplayName.trim().length > 0 &&
-        adminPassword.length >= MIN_PASSWORD_LENGTH
+        adminPassword.length >= MIN_PASSWORD_LENGTH &&
+        adminPassword === adminPasswordConfirm
       );
     if (step === 3) return houseCheck.valid && stackCheck.valid;
     return true;
@@ -233,6 +238,24 @@ export function OnboardingView() {
                   onChange={(e) => setAdminPassword(e.target.value)}
                 />
               </Field>
+              <Field
+                label="Confirm password"
+                htmlFor="ob-admin-password-confirm"
+                className="sm:col-span-2"
+                error={
+                  adminPasswordConfirm.length > 0 && adminPasswordConfirm !== adminPassword
+                    ? 'Passwords do not match.'
+                    : undefined
+                }
+              >
+                <Input
+                  id="ob-admin-password-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={adminPasswordConfirm}
+                  onChange={(e) => setAdminPasswordConfirm(e.target.value)}
+                />
+              </Field>
             </div>
           </div>
         )}
@@ -362,9 +385,7 @@ export function OnboardingView() {
               Back
             </Button>
           ) : (
-            <Button variant="ghost" onClick={() => navigate('/houses')}>
-              Skip to Console
-            </Button>
+            <span />
           )}
 
           {step < STEPS.length - 1 ? (

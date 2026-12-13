@@ -16,9 +16,10 @@ export function LoginView() {
 
   const loginMutation = useMutation({
     mutationFn: () => api.login(identifier.trim(), password),
-    onSuccess: () => {
+    onSuccess: async () => {
       setErrorMsg(null);
-      void queryClient.invalidateQueries({ queryKey: ['instance-status'] });
+      // The shell's gate moves the user off /login as soon as the status reports authenticated.
+      await queryClient.invalidateQueries({ queryKey: ['instance-status'] });
     },
     onError: (err) => {
       if (err instanceof HscApiError && err.status === 401) {

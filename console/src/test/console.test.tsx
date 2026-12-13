@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../state/ThemeContext';
@@ -127,5 +127,56 @@ describe('HSC Web Console (live API only)', () => {
     });
     renderAtRoute('/houses');
     expect(await screen.findByText('Sign in to HSC')).toBeInTheDocument();
+  });
+
+  it('sends a fresh instance straight to onboarding without calling protected endpoints', async () => {
+    const fetchMock = stubApi({
+      '/instance/status': { ...instanceStatus, onboardingRequired: true, authenticated: false },
+      '/houses': { code: 'UNAUTHORIZED', message: 'Authentication required.' },
+    });
+    renderAtRoute('/houses');
+    expect(await screen.findByText('Welcome to AGF HSC')).toBeInTheDocument();
+    expect(screen.queryByText('Backend API request failed')).not.toBeInTheDocument();
+    const calledPaths = fetchMock.mock.calls.map(([u]) => String(u).replace(/^.*\/api\/v1/, ''));
+    expect(calledPaths.some((p) => p.startsWith('/houses'))).toBe(false);
+  });
+
+  it('keeps users on onboarding while setup is required, even on /login', async () => {
+    stubApi({
+      '/instance/status': { ...instanceStatus, onboardingRequired: true, authenticated: false },
+    });
+    renderAtRoute('/login');
+    expect(await screen.findByText('Welcome to AGF HSC')).toBeInTheDocument();
+  });
+
+  it('moves a signed-in user off /login and /onboarding', async () => {
+    stubApi({ '/instance/status': instanceStatus, '/houses': [] });
+    renderAtRoute('/login');
+    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+  });
+
+  it('requires matching passwords before the administrator step can continue', async () => {
+    stubApi({
+      '/instance/status': { ...instanceStatus, onboardingRequired: true, authenticated: false },
+    });
+    renderAtRoute('/onboarding');
+    await screen.findByText('Welcome to AGF HSC');
+
+    const next = () => screen.getByRole('button', { name: /continue/i });
+    fireEvent.click(next()); // -> Instance
+    fireEvent.click(next()); // -> Administrator
+
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Jane Doe' } });
+    fireEvent.change(screen.getByLabelText('Handle'), { target: { value: 'jane' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-horse' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'different' } });
+
+    expect(screen.getByText('Passwords do not match.')).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Confirm password'), {
+      target: { value: 'correct-horse' },
+    });
+    expect(next()).toBeEnabled();
   });
 });

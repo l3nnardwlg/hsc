@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
@@ -11,7 +11,6 @@ import {
   Radio,
   ExternalLink,
   BookOpen,
-  Compass,
   LogOut,
   Building2,
   MonitorSmartphone,
@@ -23,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
+import type { InstanceStatus } from '../../domain/types';
 import { useHscApi } from '../../state/ApiContext';
 import { useTheme } from '../../state/ThemeContext';
 import { StatusDot } from '../ui/Badge';
@@ -67,6 +67,25 @@ function BrandMark({ className }: { className?: string }) {
   );
 }
 
+/**
+ * First-run / session gate. Returns the path the user must be on, or null if the
+ * current path is fine.
+ *   fresh instance (no users)  -> /onboarding
+ *   signed out                 -> /login
+ *   signed in on login/setup   -> /houses
+ * An unreachable server yields a synthetic status without `authenticated`, so no
+ * redirect happens and views show their own offline banner.
+ */
+function resolveGateRedirect(status: InstanceStatus, pathname: string): string | null {
+  const onOnboarding = pathname.startsWith('/onboarding');
+  const onLogin = pathname.startsWith('/login');
+
+  if (status.onboardingRequired) return onOnboarding ? null : '/onboarding';
+  if (status.authenticated === false) return onLogin ? null : '/login';
+  if (status.authenticated === true && (onLogin || onOnboarding)) return '/houses';
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { api, wsStreamState, lastSyncTickAt } = useHscApi();
   const { theme, setTheme } = useTheme();
@@ -79,20 +98,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
-  const { data: status } = useQuery({
+  const { data: status, isLoading: statusLoading } = useQuery({
     queryKey: ['instance-status'],
     queryFn: () => api.getInstanceStatus(),
     refetchInterval: 10_000,
   });
 
-  // Redirect to /login when the backend reports the session is not authenticated
-  useEffect(() => {
-    if (!status) return;
-    if (status.onboardingRequired) return; // OnboardingView handles this path
-    if (status.authenticated === false && !location.pathname.startsWith('/login')) {
-      void navigate('/login', { replace: true });
-    }
-  }, [status, location.pathname, navigate]);
+  // Decided during render (not in an effect) so protected views never mount, and never
+  // fire their authenticated requests, before the user is sent to onboarding or login.
+  const gateRedirect = status ? resolveGateRedirect(status, location.pathname) : null;
 
   const logoutMutation = useMutation({
     mutationFn: () => api.logout(),
@@ -314,6 +328,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 
+  if (gateRedirect) {
+    return <Navigate to={gateRedirect} replace />;
+  }
+
+  if (statusLoading) {
+    return (
+      <div
+        className="flex min-h-screen items-center justify-center bg-bg-subtle text-xs text-fg-secondary"
+        role="status"
+      >
+        Connecting to HSC server…
+      </div>
+    );
+  }
+
   if (bare) {
     return <div className="min-h-screen bg-bg-subtle text-fg">{children}</div>;
   }
@@ -441,14 +470,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Terminal className="h-3.5 w-3.5 text-fg-secondary" />
                         Connect HSC client…
                       </button>
-                      <Link
-                        to="/onboarding"
-                        role="menuitem"
-                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
-                      >
-                        <Compass className="h-3.5 w-3.5 text-fg-secondary" />
-                        First-run onboarding
-                      </Link>
                       <Link
                         to="/access"
                         role="menuitem"
