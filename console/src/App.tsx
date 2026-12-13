@@ -11,6 +11,7 @@ import { ActivityView } from './views/ActivityView';
 import { AccessView } from './views/AccessView';
 import { SettingsView } from './views/SettingsView';
 import { OnboardingView } from './views/OnboardingView';
+import { LoginView } from './views/LoginView';
 
 const defaultQueryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +48,7 @@ export function AppRoutes() {
         <Route path="/access" element={<AccessView />} />
         <Route path="/settings" element={<SettingsView />} />
         <Route path="/onboarding" element={<OnboardingView />} />
+        <Route path="/login" element={<LoginView />} />
         <Route path="*" element={<Navigate to="/houses" replace />} />
       </Routes>
     </AppShell>

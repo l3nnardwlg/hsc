@@ -66,14 +66,26 @@ export function ApiProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setWsStreamState(activeMode === 'dev-fixtures' ? 'connected' : 'disconnected');
     const unsubscribe = api.subscribeSyncStream((evt) => {
-      if (evt.type === 'sync.tick') {
+      if (evt.type === 'sync.tick' || evt.type === 'handshake.ack') {
         setLastSyncTickAt(evt.timestamp);
       } else if (evt.type === 'connection.state' && evt.wsState) {
         setWsStreamState(evt.wsState);
-      } else if (evt.type === 'activity.event') {
+      } else if (
+        evt.type === 'activity.event' ||
+        evt.type === 'sync.delta' ||
+        evt.type === 'conflict.detected' ||
+        evt.type === 'agent.registered'
+      ) {
         setLastSyncTickAt(evt.timestamp);
         void queryClient.invalidateQueries({ queryKey: ['activity'] });
         void queryClient.invalidateQueries({ queryKey: ['instance-status'] });
+        void queryClient.invalidateQueries({ queryKey: ['houses'] });
+        void queryClient.invalidateQueries({ queryKey: ['house'] });
+        void queryClient.invalidateQueries({ queryKey: ['stacks'] });
+        void queryClient.invalidateQueries({ queryKey: ['chips'] });
+        void queryClient.invalidateQueries({ queryKey: ['revisions'] });
+        void queryClient.invalidateQueries({ queryKey: ['clients'] });
+        void queryClient.invalidateQueries({ queryKey: ['agents'] });
       }
     });
     return unsubscribe;

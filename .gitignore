@@ -1,0 +1,20 @@
+# Binaries
+hsc-server
+hsc-server.exe
+hsc-sim
+hsc-sim.exe
+*.exe
+*.out
+*.test
+
+# Runtime SQLite & Backups
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+
+# Local env overrides
+.env
+.env.local
+config.local.yaml

@@ -108,6 +108,21 @@ export function SettingsView() {
     }
   }, [settings]);
 
+  const [backupResult, setBackupResult] = useState<{ snapshotPath: string; createdAt: string } | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+
+  const createBackupMutation = useMutation({
+    mutationFn: () => api.createBackup(),
+    onSuccess: (res) => {
+      setBackupResult(res);
+      setBackupError(null);
+      void queryClient.invalidateQueries({ queryKey: ['settings'] });
+    },
+    onError: (err) => {
+      setBackupError(err instanceof Error ? err.message : 'Backup failed.');
+    },
+  });
+
   const updateGeneralMutation = useMutation({
     mutationFn: () =>
       api.updateGeneralSettings({
@@ -392,6 +407,27 @@ export function SettingsView() {
                     label="Last Snapshot"
                     value={`${formatShortDate(settings.backups.lastBackupAt)} (${settings.backups.lastBackupStatus})`}
                   />
+                  <div className="py-3 flex flex-wrap items-center gap-3">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setBackupResult(null);
+                        createBackupMutation.mutate();
+                      }}
+                      disabled={createBackupMutation.isPending}
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      {createBackupMutation.isPending ? 'Creating snapshot…' : 'Create Backup Now'}
+                    </Button>
+                    {backupResult && (
+                      <span className="font-mono text-2xs text-green-400">
+                        Snapshot saved: {backupResult.snapshotPath}
+                      </span>
+                    )}
+                    {backupError && (
+                      <span className="text-2xs text-red-400">{backupError}</span>
+                    )}
+                  </div>
                 </div>
               )}
 

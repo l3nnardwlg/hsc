@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Search,
   Sun,
@@ -14,6 +14,7 @@ import {
   ExternalLink,
   BookOpen,
   Compass,
+  LogOut,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useHscApi } from '../../state/ApiContext';
@@ -29,6 +30,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { api, mode, fixturesPermitted, setMode, wsStreamState, lastSyncTickAt } = useHscApi();
   const { theme, setTheme } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -38,6 +41,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     queryKey: ['instance-status', mode],
     queryFn: () => api.getInstanceStatus(),
     refetchInterval: 10_000,
+  });
+
+  // Redirect to /login when the backend reports the session is not authenticated
+  // (only in live mode — dev-fixtures are always "authenticated")
+  useEffect(() => {
+    if (mode !== 'live' || !status) return;
+    if (status.onboardingRequired) return; // OnboardingView handles this path
+    if (status.authenticated === false && !location.pathname.startsWith('/login')) {
+      void navigate('/login', { replace: true });
+    }
+  }, [status, mode, location.pathname, navigate]);
+
+  const logoutMutation = useMutation({
+    mutationFn: () => api.logout(),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['instance-status'] });
+      void navigate('/login', { replace: true });
+    },
   });
 
   useEffect(() => {
@@ -306,6 +327,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         Registration Keys &amp; Tokens
                       </Link>
                     </div>
+
+                    {/* Logout — only shown in live mode (fixture mode has no session) */}
+                    {mode === 'live' && (
+                      <div className="border-t border-border pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            logoutMutation.mutate();
+                          }}
+                          disabled={logoutMutation.isPending}
+                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-fg hover:bg-bg-hover disabled:opacity-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
+                          {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
+                        </button>
+                      </div>
+                    )}
 
                     {fixturesPermitted && (
                       <div className="border-t border-border pt-1">

@@ -1,6 +1,8 @@
 import type {
   AccessOverview,
+  AccessUser,
   AgentSession,
+  ApiToken,
   Chip,
   HscClient,
   House,
@@ -8,6 +10,7 @@ import type {
   InstanceStatus,
   OnboardingSetupPayload,
   RegistrationKey,
+  ResourcePermissionRule,
   Revision,
   SearchResultItem,
   Stack,
@@ -15,10 +18,13 @@ import type {
 import {
   type ActivityPage,
   type ActivityQuery,
+  type CreateApiTokenInput,
   type CreateChipInput,
   type CreateHouseInput,
+  type CreatePermissionRuleInput,
   type CreateRegistrationKeyInput,
   type CreateStackInput,
+  type CreateUserInput,
   type HscApiClient,
   HscApiError,
   type ResolveConflictInput,
@@ -159,6 +165,17 @@ export class HttpHscApiClient implements HscApiClient {
 
   globalSearch(query: string): Promise<SearchResultItem[]> {
     return this.request<SearchResultItem[]>(`/search?q=${encodeURIComponent(query)}`);
+  }
+
+  async login(identifier: string, password: string): Promise<void> {
+    await this.request<{ sessionToken: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    });
+  }
+
+  async logout(): Promise<void> {
+    await this.request<void>('/auth/logout', { method: 'POST' });
   }
 
   listHouses(): Promise<House[]> {
@@ -354,6 +371,13 @@ export class HttpHscApiClient implements HscApiClient {
     return this.request<AccessOverview>('/access');
   }
 
+  createUser(input: CreateUserInput): Promise<AccessUser> {
+    return this.request<AccessUser>('/access/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
   createRegistrationKey(
     input: CreateRegistrationKeyInput,
   ): Promise<{ key: RegistrationKey; plainTextSecret: string }> {
@@ -372,6 +396,34 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
+  createApiToken(
+    input: CreateApiTokenInput,
+  ): Promise<{ token: ApiToken; plainTextSecret: string }> {
+    return this.request<{ token: ApiToken; plainTextSecret: string }>('/access/tokens', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  revokeApiToken(tokenId: string): Promise<void> {
+    return this.request<void>(`/access/tokens/${encodeURIComponent(tokenId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  createPermissionRule(input: CreatePermissionRuleInput): Promise<ResourcePermissionRule> {
+    return this.request<ResourcePermissionRule>('/access/permissions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  deletePermissionRule(ruleId: string): Promise<void> {
+    return this.request<void>(`/access/permissions/${encodeURIComponent(ruleId)}`, {
+      method: 'DELETE',
+    });
+  }
+
   getSettings(): Promise<InstanceSettings> {
     return this.request<InstanceSettings>('/settings');
   }
@@ -380,6 +432,12 @@ export class HttpHscApiClient implements HscApiClient {
     return this.request<InstanceSettings>('/settings/general', {
       method: 'PATCH',
       body: JSON.stringify(patch),
+    });
+  }
+
+  createBackup(): Promise<{ snapshotPath: string; createdAt: string }> {
+    return this.request<{ snapshotPath: string; createdAt: string }>('/backups/create', {
+      method: 'POST',
     });
   }
 

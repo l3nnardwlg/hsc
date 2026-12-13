@@ -73,6 +73,7 @@ export interface Chip {
   contentType: 'markdown' | 'text';
   currentRevisionId: string;
   parentRevisionId: string | null;
+  inheritedFromStack?: string | null;
   author: AuthorAttribution;
   approvalState: ApprovalState;
   tags: string[];
@@ -387,10 +388,11 @@ export interface InstanceStatus {
   dataSourceMode: DataSourceMode;
   fixturesAvailable: boolean;
   onboardingRequired: boolean;
+  authenticated?: boolean;
   currentUser: {
     displayName: string;
     handle: string;
-    role: 'owner' | 'admin' | 'member';
+    role: 'owner' | 'admin' | 'member' | 'auditor';
   };
   counts: {
     houses: number;
@@ -414,6 +416,8 @@ export interface OnboardingSetupPayload {
   instanceName: string;
   adminDisplayName: string;
   adminHandle: string;
+  adminEmail?: string;
+  adminPassword?: string;
   firstHouseAlias: string;
   firstHouseDescription: string;
   firstStackAlias: string;

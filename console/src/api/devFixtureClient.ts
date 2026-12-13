@@ -1,7 +1,9 @@
 import type {
   AccessOverview,
+  AccessUser,
   ActivityEvent,
   AgentSession,
+  ApiToken,
   Chip,
   HscClient,
   House,
@@ -9,6 +11,7 @@ import type {
   InstanceStatus,
   OnboardingSetupPayload,
   RegistrationKey,
+  ResourcePermissionRule,
   Revision,
   SearchResultItem,
   Stack,
@@ -25,10 +28,13 @@ import {
 import {
   type ActivityPage,
   type ActivityQuery,
+  type CreateApiTokenInput,
   type CreateChipInput,
   type CreateHouseInput,
+  type CreatePermissionRuleInput,
   type CreateRegistrationKeyInput,
   type CreateStackInput,
+  type CreateUserInput,
   type HscApiClient,
   HscApiError,
   type ResolveConflictInput,
@@ -107,6 +113,7 @@ export class DevFixtureHscApiClient implements HscApiClient {
       dataSourceMode: 'dev-fixtures',
       fixturesAvailable: true,
       onboardingRequired: this.store.onboardingRequired,
+      authenticated: true,
       currentUser: {
         displayName: 'Lennard W.',
         handle: 'lennard',
@@ -122,6 +129,10 @@ export class DevFixtureHscApiClient implements HscApiClient {
       },
     };
   }
+
+  async login(): Promise<void> {}
+
+  async logout(): Promise<void> {}
 
   async globalSearch(query: string): Promise<SearchResultItem[]> {
     const q = query.trim().toLowerCase();
@@ -865,6 +876,15 @@ export class DevFixtureHscApiClient implements HscApiClient {
     return structuredClone(this.store.access);
   }
 
+  async createUser(_input: CreateUserInput): Promise<AccessUser> {
+    throw new HscApiError({
+      message: 'User mutations require a live HSC Core backend connection.',
+      status: 501,
+      code: 'FIXTURE_READ_ONLY',
+      endpoint: '/access/users',
+    });
+  }
+
   async createRegistrationKey(
     input: CreateRegistrationKeyInput,
   ): Promise<{ key: RegistrationKey; plainTextSecret: string }> {
@@ -897,6 +917,44 @@ export class DevFixtureHscApiClient implements HscApiClient {
     }
   }
 
+  async createApiToken(
+    _input: CreateApiTokenInput,
+  ): Promise<{ token: ApiToken; plainTextSecret: string }> {
+    throw new HscApiError({
+      message: 'Token creation requires a live HSC Core backend connection.',
+      status: 501,
+      code: 'FIXTURE_READ_ONLY',
+      endpoint: '/access/tokens',
+    });
+  }
+
+  async revokeApiToken(_tokenId: string): Promise<void> {
+    throw new HscApiError({
+      message: 'Token revocation requires a live HSC Core backend connection.',
+      status: 501,
+      code: 'FIXTURE_READ_ONLY',
+      endpoint: '/access/tokens',
+    });
+  }
+
+  async createPermissionRule(_input: CreatePermissionRuleInput): Promise<ResourcePermissionRule> {
+    throw new HscApiError({
+      message: 'ACL mutations require a live HSC Core backend connection.',
+      status: 501,
+      code: 'FIXTURE_READ_ONLY',
+      endpoint: '/access/permissions',
+    });
+  }
+
+  async deletePermissionRule(_ruleId: string): Promise<void> {
+    throw new HscApiError({
+      message: 'ACL mutations require a live HSC Core backend connection.',
+      status: 501,
+      code: 'FIXTURE_READ_ONLY',
+      endpoint: '/access/permissions',
+    });
+  }
+
   async getSettings(): Promise<InstanceSettings> {
     this.recalculateCounts();
     return structuredClone(this.store.settings);
@@ -911,6 +969,16 @@ export class DevFixtureHscApiClient implements HscApiClient {
     };
     this.store.instanceName = this.store.settings.general.instanceName;
     return structuredClone(this.store.settings);
+  }
+
+  async createBackup(): Promise<{ snapshotPath: string; createdAt: string }> {
+    const createdAt = new Date().toISOString();
+    this.store.settings.backups.lastBackupAt = createdAt;
+    this.store.settings.backups.lastBackupStatus = 'ok';
+    return {
+      snapshotPath: '/var/lib/hsc/snapshots/hsc-devfixture-snapshot.db',
+      createdAt,
+    };
   }
 
   async completeOnboarding(payload: OnboardingSetupPayload): Promise<InstanceStatus> {

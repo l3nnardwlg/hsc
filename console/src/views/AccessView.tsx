@@ -76,6 +76,46 @@ export function AccessView() {
     },
   });
 
+  const revokeApiTokenMutation = useMutation({
+    mutationFn: (id: string) => api.revokeApiToken(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['access'] });
+    },
+  });
+
+  const deletePermissionRuleMutation = useMutation({
+    mutationFn: (id: string) => api.deletePermissionRule(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['access'] });
+    },
+  });
+
+  // Create API token modal state
+  const [createTokenOpen, setCreateTokenOpen] = useState(false);
+  const [tokenName, setTokenName] = useState('');
+  const [tokenScope, setTokenScope] = useState('/H{*}/*:read');
+  const [tokenExpiryDays, setTokenExpiryDays] = useState(90);
+  const [createdTokenSecret, setCreatedTokenSecret] = useState<string | null>(null);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+
+  const createApiTokenMutation = useMutation({
+    mutationFn: () =>
+      api.createApiToken({
+        name: tokenName,
+        scopes: [{ scope: tokenScope, access: 'read' }],
+        expiresInDays: tokenExpiryDays,
+      }),
+    onSuccess: (res) => {
+      setCreatedTokenSecret(res.plainTextSecret);
+      setTokenName('');
+      setTokenError(null);
+      void queryClient.invalidateQueries({ queryKey: ['access'] });
+    },
+    onError: (err) => {
+      setTokenError(err instanceof Error ? err.message : 'Failed to create API token.');
+    },
+  });
+
   if (error) {
     return <ApiErrorBanner error={error} onRetry={() => void refetch()} />;
   }
@@ -186,8 +226,23 @@ export function AccessView() {
                         {rule.access}
                       </Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-2xs text-fg-muted">
-                      {formatShortDate(rule.updatedAt).slice(0, 10)}
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <span className="font-mono text-2xs text-fg-muted">
+                          {formatShortDate(rule.updatedAt).slice(0, 10)}
+                        </span>
+                        {access.capabilities.permissionsWrite && (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            title="Delete rule"
+                            onClick={() => deletePermissionRuleMutation.mutate(rule.id)}
+                            disabled={deletePermissionRuleMutation.isPending}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-status-error" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -233,8 +288,23 @@ export function AccessView() {
                     <td className="px-3 py-2.5">
                       <Badge variant="mono">{rule.access}</Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-2xs text-fg-muted">
-                      {formatShortDate(rule.updatedAt).slice(0, 10)}
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <span className="font-mono text-2xs text-fg-muted">
+                          {formatShortDate(rule.updatedAt).slice(0, 10)}
+                        </span>
+                        {access.capabilities.permissionsWrite && (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            title="Delete rule"
+                            onClick={() => deletePermissionRuleMutation.mutate(rule.id)}
+                            disabled={deletePermissionRuleMutation.isPending}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-status-error" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -459,8 +529,23 @@ export function AccessView() {
           </div>
 
           <div className="rounded-md border border-border bg-bg-elevated overflow-hidden">
-            <div className="border-b border-border bg-bg-surface px-4 py-2.5 font-semibold text-xs text-fg">
-              Personal &amp; Automation API Tokens ({access.apiTokens.length})
+            <div className="flex items-center justify-between border-b border-border bg-bg-surface px-4 py-2.5">
+              <div>
+                <h2 className="text-xs font-semibold text-fg">Personal &amp; Automation API Tokens ({access.apiTokens.length})</h2>
+                <p className="text-2xs text-fg-secondary">Bearer tokens for scripting and agent automation</p>
+              </div>
+              <Button
+                size="xs"
+                variant="primary"
+                onClick={() => {
+                  setCreatedTokenSecret(null);
+                  setTokenError(null);
+                  setCreateTokenOpen(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Token
+              </Button>
             </div>
             <table className="w-full border-collapse text-left text-xs">
               <thead>
@@ -485,8 +570,21 @@ export function AccessView() {
                         </Badge>
                       ))}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-2xs text-fg-muted">
-                      {formatRelativeTime(t.lastUsedAt)}
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <span className="font-mono text-2xs text-fg-muted">
+                          {formatRelativeTime(t.lastUsedAt)}
+                        </span>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          title="Revoke token"
+                          onClick={() => revokeApiTokenMutation.mutate(t.id)}
+                          disabled={revokeApiTokenMutation.isPending}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-status-error" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -619,6 +717,93 @@ export function AccessView() {
               </Button>
               <Button type="submit" variant="primary" disabled={createKeyMutation.isPending}>
                 Generate Key
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Create API Token Modal */}
+      <Modal
+        open={createTokenOpen}
+        onClose={() => {
+          setCreateTokenOpen(false);
+          setCreatedTokenSecret(null);
+        }}
+        title="Create API Token"
+      >
+        {createdTokenSecret ? (
+          <div className="space-y-4 text-xs">
+            <p className="text-fg-secondary">
+              Copy this token now — it will not be shown again.
+            </p>
+            <CopyCodeRow code={createdTokenSecret} prefix="Bearer" />
+            <div className="flex justify-end">
+              <Button variant="primary" onClick={() => { setCreateTokenOpen(false); setCreatedTokenSecret(null); }}>
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="space-y-4 text-xs"
+            onSubmit={(e) => {
+              e.preventDefault();
+              createApiTokenMutation.mutate();
+            }}
+          >
+            <div>
+              <label htmlFor="tok-name" className="block font-medium text-fg mb-1">
+                Token Name
+              </label>
+              <input
+                id="tok-name"
+                type="text"
+                required
+                value={tokenName}
+                onChange={(e) => setTokenName(e.target.value)}
+                placeholder="e.g. deploy-automation"
+                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+              />
+            </div>
+            <div>
+              <label htmlFor="tok-scope" className="block font-medium text-fg mb-1">
+                HSCI Scope
+              </label>
+              <input
+                id="tok-scope"
+                type="text"
+                required
+                value={tokenScope}
+                onChange={(e) => setTokenScope(e.target.value)}
+                className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+              />
+            </div>
+            <div>
+              <label htmlFor="tok-expiry" className="block font-medium text-fg mb-1">
+                Expires in (days)
+              </label>
+              <input
+                id="tok-expiry"
+                type="number"
+                min={1}
+                max={365}
+                value={tokenExpiryDays}
+                onChange={(e) => setTokenExpiryDays(Number(e.target.value))}
+                className="h-8 w-24 rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+              />
+            </div>
+            {tokenError && (
+              <div className="rounded border border-status-error-border bg-status-error-bg px-3 py-2 text-status-error">
+                {tokenError}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <Button variant="secondary" onClick={() => setCreateTokenOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={createApiTokenMutation.isPending}>
+                Create Token
               </Button>
             </div>
           </form>
