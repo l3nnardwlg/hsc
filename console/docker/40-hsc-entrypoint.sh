@@ -24,10 +24,10 @@ if [ -n "$BACKEND_URL" ]; then
     proxy_http_version 1.1;
     proxy_set_header Upgrade \$http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host \$host;
+    proxy_set_header Host \$http_host;
     proxy_set_header X-Real-IP \$remote_addr;
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-Proto \$hsc_forwarded_proto;
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
   }
@@ -35,10 +35,10 @@ if [ -n "$BACKEND_URL" ]; then
   location /api/v1/ {
     proxy_pass ${CLEAN_BACKEND}/api/v1/;
     proxy_http_version 1.1;
-    proxy_set_header Host \$host;
+    proxy_set_header Host \$http_host;
     proxy_set_header X-Real-IP \$remote_addr;
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-Proto \$hsc_forwarded_proto;
   }
 EOF
 )
@@ -53,6 +53,13 @@ EOF
 fi
 
 cat <<EOF > /etc/nginx/conf.d/default.conf
+# Keep the scheme set by an upstream TLS-terminating reverse proxy so the server
+# can mark session cookies Secure; fall back to the local scheme otherwise.
+map \$http_x_forwarded_proto \$hsc_forwarded_proto {
+  default \$http_x_forwarded_proto;
+  ""      \$scheme;
+}
+
 server {
   listen ${PORT};
   server_name _;

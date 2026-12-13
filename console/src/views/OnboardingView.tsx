@@ -8,7 +8,9 @@ import { formatHouseAddress, validateHouseAlias, validateStackAlias } from '../l
 import { Button } from '../components/ui/Button';
 import { CopyCodeRow } from '../components/ui/CopyButton';
 import { Badge } from '../components/ui/Badge';
-import { inputBase } from '../components/ui/Field';
+import { Field, Input, inputBase } from '../components/ui/Field';
+
+const MIN_PASSWORD_LENGTH = 8;
 
 const STEPS = [
   'Welcome',
@@ -28,8 +30,10 @@ export function OnboardingView() {
   const [instanceName, setInstanceName] = useState(
     typeof window !== 'undefined' ? window.location.hostname : 'hsc.internal.lan',
   );
-  const [adminDisplayName, setAdminDisplayName] = useState('Lennard W.');
-  const [adminHandle, setAdminHandle] = useState('lennard');
+  const [adminDisplayName, setAdminDisplayName] = useState('');
+  const [adminHandle, setAdminHandle] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
   const [firstHouseAlias, setFirstHouseAlias] = useState('workspace');
   const [firstHouseDescription, setFirstHouseDescription] = useState(
     'Shared architecture decisions and multi-agent engineering context.',
@@ -49,6 +53,8 @@ export function OnboardingView() {
         instanceName,
         adminDisplayName,
         adminHandle,
+        adminEmail: adminEmail.trim() || undefined,
+        adminPassword,
         firstHouseAlias: houseCheck.normalized,
         firstHouseDescription,
         firstStackAlias: stackCheck.normalized,
@@ -66,7 +72,12 @@ export function OnboardingView() {
 
   const canAdvance = () => {
     if (step === 1) return instanceName.trim().length > 0;
-    if (step === 2) return adminHandle.trim().length > 0 && adminDisplayName.trim().length > 0;
+    if (step === 2)
+      return (
+        adminHandle.trim().length > 0 &&
+        adminDisplayName.trim().length > 0 &&
+        adminPassword.length >= MIN_PASSWORD_LENGTH
+      );
     if (step === 3) return houseCheck.valid && stackCheck.valid;
     return true;
   };
@@ -172,31 +183,56 @@ export function OnboardingView() {
                 Configure the primary owner identity attributed to initial HSCI revisions and ACLs.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="ob-admin-name" className="block font-medium text-fg mb-1">
-                  Display Name
-                </label>
-                <input
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Display name" htmlFor="ob-admin-name">
+                <Input
                   id="ob-admin-name"
-                  type="text"
+                  autoComplete="name"
+                  autoFocus
                   value={adminDisplayName}
                   onChange={(e) => setAdminDisplayName(e.target.value)}
-                  className={`${inputBase} w-full`}
+                  placeholder="Jane Doe"
                 />
-              </div>
-              <div>
-                <label htmlFor="ob-admin-handle" className="block font-medium text-fg mb-1">
-                  Handle
-                </label>
-                <input
+              </Field>
+              <Field label="Handle" htmlFor="ob-admin-handle" hint="Used to sign in.">
+                <Input
                   id="ob-admin-handle"
-                  type="text"
+                  mono
+                  autoComplete="username"
                   value={adminHandle}
                   onChange={(e) => setAdminHandle(e.target.value)}
-                  className={`${inputBase} w-full font-mono`}
+                  placeholder="jane"
                 />
-              </div>
+              </Field>
+              <Field label="E-mail (optional)" htmlFor="ob-admin-email" className="sm:col-span-2">
+                <Input
+                  id="ob-admin-email"
+                  type="email"
+                  autoComplete="email"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  placeholder="jane@example.com"
+                />
+              </Field>
+              <Field
+                label="Password"
+                htmlFor="ob-admin-password"
+                className="sm:col-span-2"
+                hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+                error={
+                  adminPassword.length > 0 && adminPassword.length < MIN_PASSWORD_LENGTH
+                    ? `Password needs ${MIN_PASSWORD_LENGTH - adminPassword.length} more character(s).`
+                    : undefined
+                }
+              >
+                <Input
+                  id="ob-admin-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                />
+              </Field>
             </div>
           </div>
         )}
