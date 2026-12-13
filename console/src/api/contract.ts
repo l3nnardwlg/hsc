@@ -1,0 +1,170 @@
+import type {
+  AccessOverview,
+  ActivityEvent,
+  ActivityEventType,
+  AgentSession,
+  ApprovalState,
+  Chip,
+  HscClient,
+  House,
+  InstanceSettings,
+  InstanceStatus,
+  OnboardingSetupPayload,
+  RegistrationKey,
+  Revision,
+  SearchResultItem,
+  Stack,
+} from '../domain/types';
+
+export class HscApiError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+  public readonly endpoint: string;
+  public readonly isOffline: boolean;
+  public readonly isConflict: boolean;
+
+  constructor(params: {
+    message: string;
+    status: number;
+    code: string;
+    endpoint: string;
+    isOffline?: boolean;
+    isConflict?: boolean;
+  }) {
+    super(params.message);
+    this.name = 'HscApiError';
+    this.status = params.status;
+    this.code = params.code;
+    this.endpoint = params.endpoint;
+    this.isOffline = Boolean(params.isOffline);
+    this.isConflict = Boolean(params.isConflict);
+  }
+}
+
+export interface CreateHouseInput {
+  alias: string;
+  description: string;
+  initialStackAlias?: string;
+}
+
+export interface CreateStackInput {
+  houseAlias: string;
+  alias: string;
+  description: string;
+  parentStackAlias?: string | null;
+}
+
+export interface CreateChipInput {
+  houseAlias: string;
+  stackAlias: string;
+  alias: string;
+  indexContent: string;
+  summary: string;
+  tags?: string[];
+}
+
+export interface UpdateChipIndexInput {
+  houseAlias: string;
+  stackAlias: string;
+  chipAlias: string;
+  expectedRevisionId: string;
+  indexContent: string;
+  summary: string;
+  approvalState?: ApprovalState;
+}
+
+export interface ResolveConflictInput {
+  houseAlias: string;
+  stackAlias: string;
+  chipAlias: string;
+  expectedCanonicalRevisionId: string;
+  chosenContent: string;
+  resolutionSummary: string;
+  resolvedVariantIds: string[];
+}
+
+export interface ActivityQuery {
+  cursor?: number;
+  limit?: number;
+  eventType?: ActivityEventType | 'all';
+  houseAlias?: string;
+  search?: string;
+}
+
+export interface ActivityPage {
+  items: ActivityEvent[];
+  total: number;
+  nextCursor: number | null;
+}
+
+export interface CreateRegistrationKeyInput {
+  label: string;
+  reusable: boolean;
+  ephemeral: boolean;
+  expiresInDays: number;
+  preAuthorizedScopes: string[];
+}
+
+export type SyncStreamListener = (event: {
+  type: 'sync.tick' | 'activity.event' | 'connection.state';
+  timestamp: string;
+  event?: ActivityEvent;
+  wsState?: 'connected' | 'reconnecting' | 'disconnected';
+}) => void;
+
+export interface HscApiClient {
+  readonly mode: 'live' | 'dev-fixtures';
+
+  getInstanceStatus(): Promise<InstanceStatus>;
+  globalSearch(query: string): Promise<SearchResultItem[]>;
+
+  // Houses, Stacks, Chips, Revisions
+  listHouses(): Promise<House[]>;
+  getHouse(houseAlias: string): Promise<House>;
+  createHouse(input: CreateHouseInput): Promise<House>;
+
+  listStacks(houseAlias: string): Promise<Stack[]>;
+  createStack(input: CreateStackInput): Promise<Stack>;
+
+  listChips(houseAlias: string, stackAlias: string): Promise<Chip[]>;
+  getChip(houseAlias: string, stackAlias: string, chipAlias: string): Promise<Chip>;
+  createChip(input: CreateChipInput): Promise<Chip>;
+  updateChipIndex(input: UpdateChipIndexInput): Promise<Chip>;
+  resolveChipConflict(input: ResolveConflictInput): Promise<Chip>;
+
+  listRevisions(
+    houseAlias: string,
+    stackAlias: string,
+    chipAlias?: string,
+  ): Promise<Revision[]>;
+  restoreRevision(params: {
+    houseAlias: string;
+    stackAlias: string;
+    chipAlias: string;
+    targetRevisionId: string;
+    expectedCurrentRevisionId: string;
+  }): Promise<Chip>;
+
+  // Clients & Agents
+  listClients(): Promise<HscClient[]>;
+  renameClient(clientId: string, newName: string): Promise<HscClient>;
+  revokeClient(clientId: string): Promise<void>;
+
+  listAgentSessions(): Promise<AgentSession[]>;
+
+  // Activity & Brain Sync Stream
+  listActivity(query: ActivityQuery): Promise<ActivityPage>;
+  subscribeSyncStream(listener: SyncStreamListener): () => void;
+
+  // Access & Settings & Onboarding
+  getAccessOverview(): Promise<AccessOverview>;
+  createRegistrationKey(
+    input: CreateRegistrationKeyInput,
+  ): Promise<{ key: RegistrationKey; plainTextSecret: string }>;
+  revokeRegistrationKey(keyId: string): Promise<void>;
+
+  getSettings(): Promise<InstanceSettings>;
+  updateGeneralSettings(patch: Partial<InstanceSettings['general']>): Promise<InstanceSettings>;
+
+  completeOnboarding(payload: OnboardingSetupPayload): Promise<InstanceStatus>;
+}
