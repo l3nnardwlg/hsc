@@ -1,26 +1,27 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import clsx from 'clsx';
 
 export function CopyButton({
   value,
   label,
+  copiedLabel = 'Copied',
   className,
 }: {
   value: string;
   label?: string;
+  copiedLabel?: string;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async (e: React.MouseEvent) => {
+  const handleCopy = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Fallback for restricted contexts
       const textarea = document.createElement('textarea');
       textarea.value = value;
       document.body.appendChild(textarea);
@@ -36,19 +37,27 @@ export function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
-      title={`Copy ${label ?? value}`}
-      aria-label={`Copy ${label ?? value}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.stopPropagation();
+        }
+      }}
+      title={copied ? copiedLabel : `Copy ${label ?? value}`}
+      aria-label={copied ? `${copiedLabel} ${label ?? value}` : `Copy ${label ?? value}`}
       className={clsx(
-        'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-fg-secondary hover:text-fg hover:bg-bg-hover border border-transparent hover:border-border transition-colors',
+        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium transition-colors',
+        copied
+          ? 'border-status-success-border bg-status-success-bg text-status-success'
+          : 'border-transparent text-fg-secondary hover:border-border hover:bg-bg-hover hover:text-fg',
         className,
       )}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-status-success" />
+        <Check className="h-3 w-3 text-status-success" />
       ) : (
-        <Copy className="h-3.5 w-3.5" />
+        <Copy className="h-3 w-3" />
       )}
-      {label && <span>{copied ? 'Copied' : label}</span>}
+      {label ? <span>{copied ? copiedLabel : label}</span> : copied ? <span>{copiedLabel}</span> : null}
     </button>
   );
 }
@@ -56,10 +65,12 @@ export function CopyButton({
 export function CopyCodeRow({
   code,
   prefix,
+  label,
   className,
 }: {
   code: string;
   prefix?: string;
+  label?: string;
   className?: string;
 }) {
   return (
@@ -69,11 +80,11 @@ export function CopyCodeRow({
         className,
       )}
     >
-      <div className="truncate">
-        {prefix && <span className="text-fg-muted select-none mr-1.5">{prefix}</span>}
+      <div className="min-w-0 truncate">
+        {prefix && <span className="mr-1.5 select-none text-fg-muted">{prefix}</span>}
         <span className="select-all">{code}</span>
       </div>
-      <CopyButton value={code} />
+      <CopyButton value={code} label={label} className="shrink-0" />
     </div>
   );
 }

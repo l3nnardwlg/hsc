@@ -9,19 +9,17 @@
 @tailwind utilities;
 
 /*
- * Design tokens.
- * Colour stack is unchanged in hue. Muted / secondary text and the semantic
- * text colours were nudged darker (light) or lighter (dark) so every
- * text-on-surface pair reaches WCAG AA (4.5:1).
+ * HSC Console Design Tokens (see console/DESIGN.md).
+ * Every foreground-on-surface pair meets WCAG 2.1 AA (>= 4.5:1) in both themes.
  */
 @layer base {
   :root {
     --hsc-bg: #ffffff;
-    --hsc-surface: #f5f5f5;
+    --hsc-surface: #f4f4f5;
     --hsc-surface-subtle: #fafafa;
     --hsc-surface-elevated: #ffffff;
     --hsc-surface-hover: #efefef;
-    --hsc-surface-active: #e8e8e8;
+    --hsc-surface-active: #e5e5e8;
     --hsc-fg: #171717;
     --hsc-fg-secondary: #525252;
     --hsc-fg-muted: #5f6672;
@@ -31,6 +29,8 @@
     --hsc-border-subtle: #efefef;
     --hsc-accent: #2563eb;
     --hsc-accent-hover: #1d4ed8;
+    --hsc-accent-solid: #2563eb;
+    --hsc-accent-solid-hover: #1d4ed8;
     --hsc-accent-subtle: rgba(37, 99, 235, 0.08);
     --hsc-accent-fg: #ffffff;
     --hsc-success: #15803d;
@@ -46,27 +46,29 @@
     --hsc-sidebar-width: 15rem;
     --hsc-topbar-height: 3rem;
     --hsc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-    --hsc-shadow-lg: 0 10px 30px -8px rgba(0, 0, 0, 0.18);
+    --hsc-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.18);
     color-scheme: light;
   }
 
   .dark {
-    --hsc-bg: #0c0c0d;
-    --hsc-surface: #141416;
-    --hsc-surface-subtle: #101012;
-    --hsc-surface-elevated: #18181b;
-    --hsc-surface-hover: #1f1f23;
-    --hsc-surface-active: #27272c;
+    --hsc-bg: #0c0c0e;
+    --hsc-surface: #151518;
+    --hsc-surface-subtle: #101013;
+    --hsc-surface-elevated: #18181c;
+    --hsc-surface-hover: #202026;
+    --hsc-surface-active: #282830;
     --hsc-fg: #f4f4f5;
     --hsc-fg-secondary: #a1a1aa;
-    --hsc-fg-muted: #8b8b95;
-    --hsc-fg-inverse: #0c0c0d;
-    --hsc-border: #26262a;
-    --hsc-border-strong: #38383e;
-    --hsc-border-subtle: #1c1c20;
-    --hsc-accent: #3b82f6;
-    --hsc-accent-hover: #60a5fa;
-    --hsc-accent-subtle: rgba(59, 130, 246, 0.1);
+    --hsc-fg-muted: #8e8e98;
+    --hsc-fg-inverse: #0c0c0e;
+    --hsc-border: #26262c;
+    --hsc-border-strong: #3a3a42;
+    --hsc-border-subtle: #1d1d22;
+    --hsc-accent: #60a5fa;
+    --hsc-accent-hover: #93c5fd;
+    --hsc-accent-solid: #2563eb;
+    --hsc-accent-solid-hover: #3b82f6;
+    --hsc-accent-subtle: rgba(59, 130, 246, 0.14);
     --hsc-accent-fg: #ffffff;
     --hsc-success: #22c55e;
     --hsc-success-bg: rgba(34, 197, 94, 0.12);
@@ -78,8 +80,8 @@
     --hsc-error-bg: rgba(239, 68, 68, 0.12);
     --hsc-error-border: rgba(239, 68, 68, 0.3);
 
-    --hsc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --hsc-shadow-lg: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+    --hsc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --hsc-shadow-lg: 0 14px 36px -8px rgba(0, 0, 0, 0.65);
     color-scheme: dark;
   }
 
@@ -95,6 +97,8 @@
 
   html,
   body {
+    background-color: var(--hsc-bg);
+    color: var(--hsc-fg);
     font-family:
       "IBM Plex Sans",
       ui-sans-serif,
@@ -121,8 +125,7 @@
     outline-offset: 2px;
   }
 
-  /* Inputs must be >= 16px on touch devices to prevent iOS auto-zoom, and
-     interactive controls get a 44px hit area. */
+  /* Prevent iOS auto-zoom on coarse pointers while preserving desktop density. */
   @media (pointer: coarse) {
     input:not([type="checkbox"]):not([type="radio"]),
     select,
@@ -143,7 +146,7 @@
 }
 
 @layer components {
-  /* Shared data table look so every list reads the same. */
+  /* Shared data table look so every list reads with identical visual grammar. */
   .hsc-table {
     @apply w-full border-collapse text-left text-xs;
   }
@@ -158,6 +161,9 @@
   }
   .hsc-table td {
     @apply px-3 py-3 align-top first:pl-4 last:pr-4;
+  }
+  .hsc-table tbody tr[data-clickable="true"] {
+    @apply cursor-pointer transition-colors hover:bg-bg-hover/60 focus-visible:bg-bg-hover/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent;
   }
 }
 
