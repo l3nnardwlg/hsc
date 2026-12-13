@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -556,5 +557,99 @@ func TestVersionHelpAndUnknownCommand(t *testing.T) {
 	}
 	if code := run(t, a, "read", "-h"); code != 0 {
 		t.Fatalf("command -h should exit 0, got %d", code)
+	}
+}
+
+// ─── agents / mcp ────────────────────────────────────────────────────────────
+
+func TestAgentsConnect_PrintsSetupForEachTool(t *testing.T) {
+	e := newTestEnv(t)
+	a, out, errb := e.connected("")
+
+	run(t, a, "agents", "connect", "claude-code")
+	if !strings.Contains(out.String(), "claude mcp add hsc --") || !strings.Contains(out.String(), "mcp serve") {
+		t.Fatalf("claude-code: %q", out.String())
+	}
+	out.b.Reset()
+	run(t, a, "agents", "connect", "opencode")
+	var parsed struct {
+		MCP map[string]struct {
+			Type    string   `json:"type"`
+			Command []string `json:"command"`
+		} `json:"mcp"`
+	}
+	start, end := strings.Index(out.String(), "{"), strings.LastIndex(out.String(), "}")
+	if start < 0 || end < start || json.Unmarshal([]byte(out.String()[start:end+1]), &parsed) != nil {
+		t.Fatalf("opencode snippet must be valid JSON: %q", out.String())
+	}
+	if h := parsed.MCP["hsc"]; h.Type != "local" || len(h.Command) != 3 || h.Command[1] != "mcp" || h.Command[2] != "serve" {
+		t.Fatalf("opencode config = %+v", h)
+	}
+
+	if code := run(t, a, "agents", "connect", "emacs"); code != 2 {
+		t.Fatalf("unknown tool: exit %d (%s)", code, errb.String())
+	}
+	if code := run(t, a, "agents"); code != 2 {
+		t.Fatalf("no subcommand: exit %d", code)
+	}
+	// Not connected still prints the snippet, but warns on stderr.
+	b, _, errb2 := e.newApp("")
+	if code := run(t, b, "agents", "connect", "generic"); code != 0 || !strings.Contains(errb2.String(), "not connected") {
+		t.Fatalf("unconnected: exit %d %q", code, errb2.String())
+	}
+}
+
+func TestAgentsList_Empty(t *testing.T) {
+	e := newTestEnv(t)
+	a, out, _ := e.connected("")
+	if code := run(t, a, "agents", "list"); code != 0 || !strings.Contains(out.String(), "No agent sessions") {
+		t.Fatalf("exit %d: %q", code, out.String())
+	}
+}
+
+func TestMCPServe_SpeaksOnlyProtocolOnStdout(t *testing.T) {
+	e := newTestEnv(t)
+	req := func(id int, method, params string) string {
+		return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":%q,"params":%s}`, id, method, params) + "\n"
+	}
+	stdin := req(1, "initialize", `{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code","version":"1"}}`) +
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
+		req(2, "tools/call", `{"name":"hsc_write","arguments":{"address":"testhaus/Core.v1/via-mcp","content":"hello from an agent"}}`) +
+		req(3, "tools/call", `{"name":"hsc_read","arguments":{"address":"testhaus/Core.v1/via-mcp"}}`)
+
+	a, out, errb := e.connected(stdin)
+	if code := run(t, a, "mcp", "serve"); code != 0 {
+		t.Fatalf("mcp serve exit %d: %s", code, errb.String())
+	}
+
+	// Every line on stdout must be a JSON-RPC message; a stray log line would break the host.
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("want 3 responses (initialize + 2 calls), got %d:\n%s", len(lines), out.String())
+	}
+	for _, l := range lines {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(l), &m); err != nil || m["jsonrpc"] != "2.0" {
+			t.Fatalf("non-protocol output on stdout: %q", l)
+		}
+	}
+	if !strings.Contains(lines[2], "hello from an agent") {
+		t.Fatalf("read-back missing: %s", lines[2])
+	}
+	// The agent's name from the handshake reaches the server as the author.
+	run(t, a, "read", "testhaus/Core.v1/via-mcp", "--meta")
+	if !strings.Contains(out.String(), "author:   claude-code") {
+		t.Fatalf("write should be attributed to the MCP host:\n%s", out.String())
+	}
+}
+
+func TestMCPServe_RequiresConnectionAndSubcommand(t *testing.T) {
+	e := newTestEnv(t)
+	a, _, errb := e.newApp("")
+	if code := run(t, a, "mcp", "serve"); code != 1 || !strings.Contains(errb.String(), "not connected") {
+		t.Fatalf("unconnected: exit %d %q", code, errb.String())
+	}
+	if code := run(t, a, "mcp"); code != 2 {
+		t.Fatalf("no subcommand: exit %d", code)
 	}
 }

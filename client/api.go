@@ -132,6 +132,17 @@ func IsStatus(err error, status int) bool {
 	return errors.As(err, &ae) && ae.Status == status
 }
 
+// IsOffline reports whether err means the server could not be reached at all (as opposed to
+// the server answering with an error). Cancellation is not "offline".
+func IsOffline(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var ae *APIError
+	var ce *ConflictError
+	return !errors.As(err, &ae) && !errors.As(err, &ce)
+}
+
 // IsUnauthorized reports whether the server rejected the credentials.
 func IsUnauthorized(err error) bool { return IsStatus(err, http.StatusUnauthorized) }
 

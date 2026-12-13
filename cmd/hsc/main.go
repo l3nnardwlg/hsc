@@ -60,6 +60,8 @@ func commands() []command {
 		{"search", "Search the knowledge base", (*app).search},
 		{"sync", "Refresh the local cache once", (*app).syncCmd},
 		{"watch", "Keep stacks in sync live (Ctrl-C to stop)", (*app).watch},
+		{"agents", "agents list | agents connect <tool>", (*app).agents},
+		{"mcp", "mcp serve: expose HSC to AI agents over MCP", (*app).mcp},
 		{"doctor", "Diagnose connection problems", (*app).doctor},
 		{"logs", "Show the client log", (*app).logs},
 		{"version", "Print the client version", (*app).version},
@@ -169,19 +171,10 @@ func explain(err error, cfg client.Config) error {
 	switch {
 	case client.IsUnauthorized(err), errors.Is(err, client.ErrAuthRejected):
 		return fmt.Errorf("the server no longer accepts this machine's credentials (revoked or expired). Run `hsc connect --server %s` again", cfg.Server)
-	case isNetworkError(err):
+	case client.IsOffline(err):
 		return fmt.Errorf("cannot reach %s: %w", cfg.Server, err)
 	}
 	return err
-}
-
-func isNetworkError(err error) bool {
-	var ae *client.APIError
-	if errors.As(err, &ae) {
-		return false
-	}
-	var ce *client.ConflictError
-	return !errors.As(err, &ce) && !errors.Is(err, context.Canceled)
 }
 
 func main() {
