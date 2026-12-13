@@ -66,11 +66,13 @@ export function CopyCodeRow({
   code,
   prefix,
   label,
+  wrap = false,
   className,
 }: {
   code: string;
   prefix?: string;
   label?: string;
+  wrap?: boolean;
   className?: string;
 }) {
   return (
@@ -80,7 +82,7 @@ export function CopyCodeRow({
         className,
       )}
     >
-      <div className="min-w-0 truncate">
+      <div className={clsx('min-w-0', wrap ? 'break-all' : 'truncate')}>
         {prefix && <span className="mr-1.5 select-none text-fg-muted">{prefix}</span>}
         <span className="select-all">{code}</span>
       </div>

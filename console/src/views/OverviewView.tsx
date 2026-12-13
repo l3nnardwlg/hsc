@@ -237,9 +237,14 @@ export function OverviewView() {
         id: 'client',
         done: hasClient,
         title: 'Connect a workstation or headless HSC client',
-        detail: hasClient
-          ? `${connectedClients} connected of ${totalClients} registered client${totalClients === 1 ? '' : 's'}.`
-          : 'Pair the Windows client or `hsc connect` CLI to sync knowledge locally.',
+        detail: hasClient ? (
+          `${connectedClients} connected of ${totalClients} registered client${totalClients === 1 ? '' : 's'}.`
+        ) : (
+          <>
+            Pair the Windows client or <code className="font-mono text-fg">hsc connect</code> CLI to
+            sync knowledge locally.
+          </>
+        ),
         action: !hasClient ? (
           <div className="flex items-center gap-1.5">
             <Button
@@ -264,9 +269,14 @@ export function OverviewView() {
         id: 'agent',
         done: hasAgent,
         title: 'Attach an AI Agent session',
-        detail: hasAgent
-          ? `${activeAgents} active agent session${activeAgents === 1 ? '' : 's'} subscribed.`
-          : 'Agents attach through a paired HSC client via MCP or `hsc watch` to read and commit Chips.',
+        detail: hasAgent ? (
+          `${activeAgents} active agent session${activeAgents === 1 ? '' : 's'} subscribed.`
+        ) : (
+          <>
+            Agents attach through a paired HSC client via MCP or{' '}
+            <code className="font-mono text-fg">hsc watch</code> to read and commit Chips.
+          </>
+        ),
         action: !hasAgent ? (
           <Button size="xs" variant="ghost" onClick={() => navigate('/agents')}>
             View agent setup
@@ -456,7 +466,7 @@ export function OverviewView() {
                 key={item.id}
                 className={clsx(
                   'flex flex-wrap items-center justify-between gap-3 px-4 py-2.5',
-                  item.done ? 'bg-bg-subtle/40' : 'bg-bg-elevated',
+                  item.done ? 'bg-bg-subtle' : 'bg-bg-elevated',
                 )}
               >
                 <div className="flex min-w-0 items-start gap-3">
@@ -501,7 +511,8 @@ export function OverviewView() {
             value={`${housesCount} ${housesCount === 1 ? 'House' : 'Houses'}`}
             detail={
               <span className="font-mono">
-                {totalStacks} Stacks · {totalChips} Chips
+                {totalStacks} {totalStacks === 1 ? 'Stack' : 'Stacks'} · {totalChips}{' '}
+                {totalChips === 1 ? 'Chip' : 'Chips'}
                 {totalRevisions !== null ? ` · ${totalRevisions} rev` : ''}
               </span>
             }
@@ -878,7 +889,7 @@ export function OverviewView() {
                     <Link
                       key={c.id}
                       to={`/clients?client=${encodeURIComponent(c.id)}`}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-bg-hover/50"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-bg-hover"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -918,7 +929,7 @@ export function OverviewView() {
                     <Link
                       key={ag.id}
                       to={`/agents?agent=${encodeURIComponent(ag.id)}`}
-                      className="flex items-center justify-between gap-3 bg-bg-subtle/40 px-4 py-2 transition-colors hover:bg-bg-hover/50"
+                      className="flex items-center justify-between gap-3 bg-bg-subtle px-4 py-2 transition-colors hover:bg-bg-hover"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <Bot className="h-3.5 w-3.5 shrink-0 text-accent" />

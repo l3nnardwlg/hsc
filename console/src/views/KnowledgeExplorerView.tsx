@@ -387,9 +387,10 @@ export function KnowledgeExplorerView({ initialTab = 'rendered' }: { initialTab?
     if (activeTagFilter && !c.tags.includes(activeTagFilter)) return false;
     if (!treeFilter.trim()) return true;
     const q = treeFilter.trim().toLowerCase();
+    const qTag = q.replace(/^#/, '');
     return (
       c.alias.toLowerCase().includes(q) ||
-      c.tags.some((t) => t.toLowerCase().includes(q)) ||
+      (qTag.length > 0 && c.tags.some((t) => t.toLowerCase().includes(qTag))) ||
       c.indexContent.toLowerCase().includes(q)
     );
   });
@@ -632,7 +633,7 @@ export function KnowledgeExplorerView({ initialTab = 'rendered' }: { initialTab?
                       'rounded border px-1.5 py-0.5 text-2xs transition-colors',
                       chipStatusFilter === 'conflicts'
                         ? 'border-status-warning-border bg-status-warning-bg font-medium text-status-warning'
-                        : 'border-transparent text-status-warning hover:bg-status-warning-bg/50',
+                        : 'border-transparent text-status-warning hover:bg-status-warning-bg',
                     )}
                   >
                     Conflicts
@@ -963,7 +964,7 @@ export function KnowledgeExplorerView({ initialTab = 'rendered' }: { initialTab?
                           'inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors',
                           activeTab === 'conflicts'
                             ? 'border-status-warning bg-status-warning-bg text-status-warning'
-                            : 'border-status-warning-border bg-status-warning-bg/60 text-status-warning hover:bg-status-warning-bg',
+                            : 'border-status-warning-border bg-status-warning-bg text-status-warning hover:border-status-warning',
                         )}
                       >
                         <GitMerge className="h-3.5 w-3.5" />
@@ -1111,7 +1112,7 @@ export function KnowledgeExplorerView({ initialTab = 'rendered' }: { initialTab?
                             <Textarea
                               id="edit-chip-related"
                               mono
-                              rows={2}
+                              rows={3}
                               value={draftRelated}
                               onChange={(e) => setDraftRelated(e.target.value)}
                               placeholder='/H{zeitgeist}/S{Auth.v1}/C{"Coreauth System"}/I'

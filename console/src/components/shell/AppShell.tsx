@@ -29,6 +29,7 @@ import { useHscApi } from '../../state/ApiContext';
 import { useTheme } from '../../state/ThemeContext';
 import { StatusDot } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Segmented } from '../ui/Layout';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { ConnectClientModal } from './ConnectClientModal';
@@ -161,6 +162,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: () => api.logout(),
+    onMutate: async () => {
+      await queryClient.cancelQueries();
+      queryClient.setQueryData<InstanceStatus | undefined>(['instance-status'], (prev) =>
+        prev ? { ...prev, authenticated: false } : prev,
+      );
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['instance-status'] });
       void navigate('/login', { replace: true });
@@ -289,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setNavOpen(false)}
           aria-label="Close navigation"
-          className="inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg md:hidden"
         >
           <X className="h-5 w-5" />
         </button>
@@ -309,7 +316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     to={item.to}
                     className={({ isActive }) =>
                       clsx(
-                        'group flex min-h-[44px] items-center gap-2.5 rounded px-2.5 text-xs font-medium transition-colors lg:min-h-[34px]',
+                        'group flex min-h-[44px] items-center gap-2.5 rounded px-2.5 text-xs font-medium transition-colors md:min-h-[34px]',
                         isActive
                           ? 'bg-accent-subtle text-accent'
                           : 'text-fg-secondary hover:bg-bg-hover hover:text-fg',
@@ -417,16 +424,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ShellActionsContext.Provider value={shellActions}>
       <div className="min-h-screen bg-bg text-fg">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-accent-solid focus:px-3 focus:py-1.5 focus:text-xs focus:font-medium focus:text-accent-fg"
+        >
+          Skip to main content
+        </a>
+
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-border lg:block">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-border md:block">
           {sidebar}
         </aside>
 
         {/* Mobile drawer */}
         {navOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true">
             <div
-              className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
+              className="absolute inset-0 bg-bg-backdrop backdrop-blur-sm"
               onClick={() => setNavOpen(false)}
               aria-hidden
             />
@@ -436,15 +450,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <div className="flex min-h-screen flex-col lg:pl-sidebar">
+        <div className="flex min-h-screen flex-col md:pl-sidebar">
           {/* Top bar */}
-          <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
+          <header className="sticky top-0 z-20 border-b border-border bg-bg backdrop-blur">
             <div className="flex h-topbar items-center gap-3 px-4 lg:px-6">
               <button
                 type="button"
                 onClick={() => setNavOpen(true)}
                 aria-label="Open navigation"
-                className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
+                className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg md:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -458,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div
-                className="ml-1 hidden items-center gap-2 rounded border border-border bg-bg-surface px-2 py-1 text-2xs text-fg-secondary sm:inline-flex"
+                className="ml-1 hidden shrink-0 items-center gap-2 whitespace-nowrap rounded border border-border bg-bg-surface px-2 py-1 text-2xs text-fg-secondary sm:inline-flex"
                 title={
                   lastSyncTickAt
                     ? `Brain Sync 3s cadence · Last tick ${lastSyncTickAt}`
@@ -469,16 +483,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>{syncLabel}</span>
               </div>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
-                  className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg-secondary transition-colors hover:border-fg-muted hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0"
+                  className="flex h-9 items-center gap-2 whitespace-nowrap rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg-secondary transition-colors hover:border-fg-muted hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0"
                   aria-label="Global search"
                 >
-                  <Search className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Search or jump to /H&#123;…&#125;</span>
-                  <kbd className="hidden rounded border border-border bg-bg-surface px-1.5 font-mono text-2xs text-fg-muted md:inline-block">
+                  <Search className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden md:inline xl:hidden">Search…</span>
+                  <span className="hidden xl:inline">Search or jump to /H&#123;…&#125;</span>
+                  <kbd className="hidden whitespace-nowrap rounded border border-border bg-bg-surface px-1.5 font-mono text-2xs text-fg-muted md:inline-block">
                     Ctrl K
                   </kbd>
                 </button>
@@ -584,8 +599,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </header>
 
           {/* Main Content Container */}
-          <main className="mx-auto w-full max-w-page flex-1 px-4 py-6 lg:px-8 lg:py-7">
-            {children}
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-page flex-1 px-4 py-6 focus:outline-none lg:px-8 lg:py-7"
+          >
+            <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
           </main>
         </div>
 

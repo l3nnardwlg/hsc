@@ -116,7 +116,7 @@ export function RevisionHistoryPanel({
                 aria-selected={isSelected}
                 onClick={() => setSelectedRevisionId(rev.id)}
                 className={`w-full px-3 py-2.5 text-left text-xs transition-colors ${
-                  isSelected ? 'bg-accent-subtle/60' : 'hover:bg-bg-hover/50'
+                  isSelected ? 'bg-accent-subtle' : 'hover:bg-bg-hover'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

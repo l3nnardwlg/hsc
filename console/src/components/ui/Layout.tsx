@@ -117,7 +117,7 @@ export function MetricTile({
     return (
       <Link
         to={to}
-        className="block rounded-md border border-border bg-bg-elevated px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-bg-hover/40"
+        className="block rounded-md border border-border bg-bg-elevated px-4 py-3.5 transition-colors hover:border-border-strong hover:bg-bg-hover"
       >
         {inner}
       </Link>

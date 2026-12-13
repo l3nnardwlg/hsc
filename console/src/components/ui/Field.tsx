@@ -1,13 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import clsx from 'clsx';
-import { Search, X } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 
 /** Shared single-line input look: default, hover, focus, error, and disabled states. */
 export const inputBase =
-  'h-9 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-error';
+  'h-9 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-border disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-error';
 
 export const textareaBase =
-  'rounded border border-border-strong bg-bg-elevated p-3 text-xs leading-5 text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-error';
+  'rounded border border-border-strong bg-bg-elevated p-3 text-xs leading-5 text-fg placeholder:text-fg-muted transition-colors hover:border-fg-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-border disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-error';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /** Render value in monospace (identifiers, addresses, tokens). */
@@ -50,13 +50,24 @@ export const Select = React.forwardRef<
   React.SelectHTMLAttributes<HTMLSelectElement> & { mono?: boolean }
 >(function Select({ className, mono, children, ...rest }, ref) {
   return (
-    <select
-      ref={ref}
-      className={clsx(inputBase, 'pr-8', mono && 'font-mono', className)}
-      {...rest}
-    >
-      {children}
-    </select>
+    <div className={clsx('relative inline-flex items-center', className?.includes('w-full') && 'w-full')}>
+      <select
+        ref={ref}
+        className={clsx(
+          inputBase,
+          'appearance-none py-1.5 pr-8 leading-5',
+          mono && 'font-mono',
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-secondary"
+      />
+    </div>
   );
 });
 

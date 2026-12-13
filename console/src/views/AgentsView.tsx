@@ -370,17 +370,17 @@ export function AgentsView() {
         }
         description="Model-agnostic concurrent AI agent sessions attached through enrolled HSC clients and subscribed to versioned Brain Sync Stack contexts."
         actions={
-          clients.length === 0 ? (
-            <Button variant="primary" onClick={() => openConnectModal()}>
-              <Terminal className="h-3.5 w-3.5" />
-              Connect host client
-            </Button>
-          ) : (
+          clients.length > 0 ? (
             <Button variant="secondary" onClick={() => navigate('/clients')}>
               <MonitorSmartphone className="h-3.5 w-3.5 text-fg-secondary" />
               View host clients ({clients.length})
             </Button>
-          )
+          ) : sessions.length > 0 ? (
+            <Button variant="primary" onClick={() => openConnectModal()}>
+              <Terminal className="h-3.5 w-3.5" />
+              Connect host client
+            </Button>
+          ) : undefined
         }
       />
 
@@ -613,7 +613,7 @@ export function AgentsView() {
                     key={ag.id}
                     type="button"
                     onClick={() => openAgentDrawer(ag)}
-                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-bg-hover/50"
+                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-bg-hover"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-mono">

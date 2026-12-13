@@ -514,7 +514,9 @@ export function AccessView() {
                   <div key={g.id} className="space-y-1.5 p-3.5 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-semibold text-fg">{g.name}</span>
-                      <Badge variant="mono">{g.memberCount} members</Badge>
+                      <Badge variant="mono">
+                        {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'}
+                      </Badge>
                     </div>
                     <p className="text-fg-secondary">{g.description}</p>
                     <div className="flex flex-wrap gap-1 pt-0.5">
@@ -908,6 +910,7 @@ export function AccessView() {
               <Input
                 id="acl-subj-name"
                 required
+                autoFocus
                 mono
                 value={ruleSubjectName}
                 onChange={(e) => setRuleSubjectName(e.target.value)}

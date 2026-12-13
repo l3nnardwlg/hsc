@@ -173,10 +173,12 @@ export function HousesView() {
           </>
         }
         actions={
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            New House
-          </Button>
+          isLoading || houses.length > 0 ? (
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              New House
+            </Button>
+          ) : undefined
         }
       />
 
@@ -309,7 +311,7 @@ export function HousesView() {
               <article
                 key={house.alias}
                 {...makeRowKeyboardProps(() => navigate(explorerUrl))}
-                className="group flex flex-col justify-between rounded-md border border-border bg-bg-elevated p-4 transition-colors hover:border-border-strong hover:bg-bg-hover/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="group flex flex-col justify-between rounded-md border border-border bg-bg-elevated p-4 transition-colors hover:border-border-strong hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">

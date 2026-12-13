@@ -42,6 +42,58 @@ declare global {
   }
 }
 
+function asArray<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeChip(chip: Chip): Chip {
+  return {
+    ...chip,
+    tags: asArray(chip.tags),
+    relatedAddresses: asArray(chip.relatedAddresses),
+    conflictVariants: asArray(chip.conflictVariants),
+  };
+}
+
+function normalizeClient(client: HscClient): HscClient {
+  return {
+    ...client,
+    assignedPermissions: asArray(client.assignedPermissions),
+  };
+}
+
+function normalizeAgent(agent: AgentSession): AgentSession {
+  return {
+    ...agent,
+    subscriptions: asArray(agent.subscriptions),
+    assignedScopes: asArray(agent.assignedScopes),
+  };
+}
+
+function normalizeAccess(raw: AccessOverview): AccessOverview {
+  return {
+    ...raw,
+    users: asArray(raw.users).map((u) => ({ ...u, groups: asArray(u.groups) })),
+    groups: asArray(raw.groups).map((g) => ({ ...g, scopes: asArray(g.scopes) })),
+    serviceAccounts: asArray(raw.serviceAccounts).map((sa) => ({
+      ...sa,
+      scopes: asArray(sa.scopes),
+    })),
+    agentIdentities: asArray(raw.agentIdentities).map((p) => ({
+      ...p,
+      allowedHouses: asArray(p.allowedHouses),
+    })),
+    registrationKeys: asArray(raw.registrationKeys).map((rk) => ({
+      ...rk,
+      preAuthorizedScopes: asArray(rk.preAuthorizedScopes),
+    })),
+    apiTokens: asArray(raw.apiTokens).map((t) => ({ ...t, scopes: asArray(t.scopes) })),
+    housePermissions: asArray(raw.housePermissions),
+    stackPermissions: asArray(raw.stackPermissions),
+    auditLogs: asArray(raw.auditLogs),
+  };
+}
+
 function resolveApiBaseUrl(): string {
   const runtime =
     typeof window !== 'undefined' ? window.__HSC_RUNTIME_CONFIG__?.apiBaseUrl : undefined;
@@ -156,8 +208,11 @@ export class HttpHscApiClient implements HscApiClient {
     }
   }
 
-  globalSearch(query: string): Promise<SearchResultItem[]> {
-    return this.request<SearchResultItem[]>(`/search?q=${encodeURIComponent(query)}`);
+  async globalSearch(query: string): Promise<SearchResultItem[]> {
+    const res = await this.request<SearchResultItem[] | null>(
+      `/search?q=${encodeURIComponent(query)}`,
+    );
+    return asArray(res);
   }
 
   async login(identifier: string, password: string): Promise<void> {
@@ -184,8 +239,9 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
-  listHouses(): Promise<House[]> {
-    return this.request<House[]>('/houses');
+  async listHouses(): Promise<House[]> {
+    const res = await this.request<House[] | null>('/houses');
+    return asArray(res);
   }
 
   getHouse(houseAlias: string): Promise<House> {
@@ -199,8 +255,11 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
-  listStacks(houseAlias: string): Promise<Stack[]> {
-    return this.request<Stack[]>(`/houses/${encodeURIComponent(houseAlias)}/stacks`);
+  async listStacks(houseAlias: string): Promise<Stack[]> {
+    const res = await this.request<Stack[] | null>(
+      `/houses/${encodeURIComponent(houseAlias)}/stacks`,
+    );
+    return asArray(res);
   }
 
   createStack(input: CreateStackInput): Promise<Stack> {
@@ -210,30 +269,33 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
-  listChips(houseAlias: string, stackAlias: string): Promise<Chip[]> {
-    return this.request<Chip[]>(
+  async listChips(houseAlias: string, stackAlias: string): Promise<Chip[]> {
+    const res = await this.request<Chip[] | null>(
       `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(stackAlias)}/chips`,
     );
+    return asArray(res).map(normalizeChip);
   }
 
-  getChip(houseAlias: string, stackAlias: string, chipAlias: string): Promise<Chip> {
-    return this.request<Chip>(
+  async getChip(houseAlias: string, stackAlias: string, chipAlias: string): Promise<Chip> {
+    const chip = await this.request<Chip>(
       `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(stackAlias)}/chips/${encodeURIComponent(chipAlias)}`,
     );
+    return normalizeChip(chip);
   }
 
-  createChip(input: CreateChipInput): Promise<Chip> {
-    return this.request<Chip>(
+  async createChip(input: CreateChipInput): Promise<Chip> {
+    const chip = await this.request<Chip>(
       `/houses/${encodeURIComponent(input.houseAlias)}/stacks/${encodeURIComponent(input.stackAlias)}/chips`,
       {
         method: 'POST',
         body: JSON.stringify(input),
       },
     );
+    return normalizeChip(chip);
   }
 
-  updateChipIndex(input: UpdateChipIndexInput): Promise<Chip> {
-    return this.request<Chip>(
+  async updateChipIndex(input: UpdateChipIndexInput): Promise<Chip> {
+    const chip = await this.request<Chip>(
       `/houses/${encodeURIComponent(input.houseAlias)}/stacks/${encodeURIComponent(input.stackAlias)}/chips/${encodeURIComponent(input.chipAlias)}/index`,
       {
         method: 'PUT',
@@ -243,55 +305,66 @@ export class HttpHscApiClient implements HscApiClient {
         body: JSON.stringify(input),
       },
     );
+    return normalizeChip(chip);
   }
 
-  resolveChipConflict(input: ResolveConflictInput): Promise<Chip> {
-    return this.request<Chip>(
+  async resolveChipConflict(input: ResolveConflictInput): Promise<Chip> {
+    const chip = await this.request<Chip>(
       `/houses/${encodeURIComponent(input.houseAlias)}/stacks/${encodeURIComponent(input.stackAlias)}/chips/${encodeURIComponent(input.chipAlias)}/conflicts/resolve`,
       {
         method: 'POST',
         body: JSON.stringify(input),
       },
     );
+    return normalizeChip(chip);
   }
 
-  listOpenConflicts(houseAlias?: string): Promise<Chip[]> {
+  async listOpenConflicts(houseAlias?: string): Promise<Chip[]> {
     const qs = houseAlias ? `?house=${encodeURIComponent(houseAlias)}` : '';
-    return this.request<Chip[]>(`/conflicts${qs}`);
+    const res = await this.request<Chip[] | null>(`/conflicts${qs}`);
+    return asArray(res).map(normalizeChip);
   }
 
-  listRevisions(houseAlias: string, stackAlias: string, chipAlias?: string): Promise<Revision[]> {
+  async listRevisions(
+    houseAlias: string,
+    stackAlias: string,
+    chipAlias?: string,
+  ): Promise<Revision[]> {
     const suffix = chipAlias ? `?chip=${encodeURIComponent(chipAlias)}` : '';
-    return this.request<Revision[]>(
+    const res = await this.request<Revision[] | null>(
       `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(stackAlias)}/revisions${suffix}`,
     );
+    return asArray(res);
   }
 
-  restoreRevision(params: {
+  async restoreRevision(params: {
     houseAlias: string;
     stackAlias: string;
     chipAlias: string;
     targetRevisionId: string;
     expectedCurrentRevisionId: string;
   }): Promise<Chip> {
-    return this.request<Chip>(
+    const chip = await this.request<Chip>(
       `/houses/${encodeURIComponent(params.houseAlias)}/stacks/${encodeURIComponent(params.stackAlias)}/chips/${encodeURIComponent(params.chipAlias)}/restore`,
       {
         method: 'POST',
         body: JSON.stringify(params),
       },
     );
+    return normalizeChip(chip);
   }
 
-  listClients(): Promise<HscClient[]> {
-    return this.request<HscClient[]>('/clients');
+  async listClients(): Promise<HscClient[]> {
+    const res = await this.request<HscClient[] | null>('/clients');
+    return asArray(res).map(normalizeClient);
   }
 
-  renameClient(clientId: string, newName: string): Promise<HscClient> {
-    return this.request<HscClient>(`/clients/${encodeURIComponent(clientId)}`, {
+  async renameClient(clientId: string, newName: string): Promise<HscClient> {
+    const client = await this.request<HscClient>(`/clients/${encodeURIComponent(clientId)}`, {
       method: 'PATCH',
       body: JSON.stringify({ name: newName }),
     });
+    return normalizeClient(client);
   }
 
   revokeClient(clientId: string): Promise<void> {
@@ -300,11 +373,12 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
-  listAgentSessions(): Promise<AgentSession[]> {
-    return this.request<AgentSession[]>('/agents/sessions');
+  async listAgentSessions(): Promise<AgentSession[]> {
+    const res = await this.request<AgentSession[] | null>('/agents/sessions');
+    return asArray(res).map(normalizeAgent);
   }
 
-  listActivity(query: ActivityQuery): Promise<ActivityPage> {
+  async listActivity(query: ActivityQuery): Promise<ActivityPage> {
     const params = new URLSearchParams();
     if (query.cursor !== undefined) params.set('cursor', String(query.cursor));
     if (query.limit !== undefined) params.set('limit', String(query.limit));
@@ -312,7 +386,12 @@ export class HttpHscApiClient implements HscApiClient {
     if (query.houseAlias) params.set('house', query.houseAlias);
     if (query.search) params.set('q', query.search);
     const qs = params.toString();
-    return this.request<ActivityPage>(`/activity${qs ? `?${qs}` : ''}`);
+    const page = await this.request<ActivityPage>(`/activity${qs ? `?${qs}` : ''}`);
+    return {
+      items: asArray(page?.items),
+      total: page?.total ?? 0,
+      nextCursor: page?.nextCursor ?? null,
+    };
   }
 
   subscribeSyncStream(listener: SyncStreamListener): () => void {
@@ -378,15 +457,17 @@ export class HttpHscApiClient implements HscApiClient {
     };
   }
 
-  getAccessOverview(): Promise<AccessOverview> {
-    return this.request<AccessOverview>('/access');
+  async getAccessOverview(): Promise<AccessOverview> {
+    const raw = await this.request<AccessOverview>('/access');
+    return normalizeAccess(raw);
   }
 
-  createUser(input: CreateUserInput): Promise<AccessUser> {
-    return this.request<AccessUser>('/access/users', {
+  async createUser(input: CreateUserInput): Promise<AccessUser> {
+    const u = await this.request<AccessUser>('/access/users', {
       method: 'POST',
       body: JSON.stringify(input),
     });
+    return { ...u, groups: asArray(u.groups) };
   }
 
   createRegistrationKey(

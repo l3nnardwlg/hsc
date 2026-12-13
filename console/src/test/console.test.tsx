@@ -467,9 +467,16 @@ describe('HSC Web Console (live API only)', () => {
 
     renderAtRoute('/houses/zeitgeist/stacks/Auth.v1/chips/Coreauth%20System');
     expect(await screen.findByText('branched from S{Core.v1}')).toBeInTheDocument();
+    expect(screen.getByText('Skip to main content')).toBeInTheDocument();
     expect(screen.getByText('zeitgeist/Auth.v1/RateLimits')).toBeInTheDocument();
     expect(screen.getByText('Referenced by:')).toBeInTheDocument();
     expect(screen.getAllByText('Session Gateway').length).toBeGreaterThan(0);
+
+    // Filtering by #tag prefix matches tag 'core' without #
+    fireEvent.change(screen.getByLabelText('Filter Chips in Stack'), {
+      target: { value: '#core' },
+    });
+    expect(screen.getAllByText('Coreauth System').length).toBeGreaterThan(0);
   });
 
   it('opens Client Detail Drawer and displays attached AI agent sessions', async () => {
@@ -546,5 +553,51 @@ describe('HSC Web Console (live API only)', () => {
 
     renderAtRoute('/agents');
     expect(await screen.findByText('No AI agent sessions registered yet')).toBeInTheDocument();
+  });
+
+  it('gracefully normalizes Go nil-slice null JSON arrays on empty Stacks and Fleet endpoints', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses': null,
+      '/houses/zeitgeist': {
+        alias: 'zeitgeist',
+        description: 'Auth house',
+        rfcAliasCompliant: true,
+        stackCount: 1,
+        chipCount: 0,
+        openConflictsCount: 0,
+        connectedAgentsCount: 0,
+        activeClientsCount: 0,
+        defaultStack: 'Auth.v1',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+      },
+      '/houses/zeitgeist/stacks': [
+        {
+          houseAlias: 'zeitgeist',
+          alias: 'Auth.v1',
+          description: 'Empty initial stack',
+          parentStackAlias: null,
+          chipCount: 0,
+          openConflictsCount: 0,
+          subscribedClientsCount: 0,
+          activeAgentsCount: 0,
+          headRevisionId: '',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      '/houses/zeitgeist/stacks/Auth.v1/chips': null,
+    });
+
+    const first = renderAtRoute('/houses/zeitgeist/stacks/Auth.v1');
+    expect(await screen.findByText('No Chips in Stack Auth.v1')).toBeInTheDocument();
+    first.unmount();
+
+    renderAtRoute('/houses/zeitgeist/stacks/Auth.v1/chips/Coreauth%20System');
+    expect(
+      await screen.findByText('Chip "Coreauth System" does not exist yet'),
+    ).toBeInTheDocument();
   });
 });

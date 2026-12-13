@@ -21,7 +21,7 @@ export function Badge({
         'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs font-medium leading-4 border whitespace-nowrap',
         variant === 'neutral' && 'bg-bg-surface text-fg-secondary border-border',
         variant === 'mono' && 'bg-bg-surface text-fg font-mono border-border',
-        variant === 'accent' && 'bg-accent-subtle text-accent border-accent/25',
+        variant === 'accent' && 'bg-accent-subtle text-accent border-accent-border',
         variant === 'success' &&
           'bg-status-success-bg text-status-success border-status-success-border',
         variant === 'warning' &&

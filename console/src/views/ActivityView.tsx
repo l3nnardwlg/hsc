@@ -163,6 +163,20 @@ export function ActivityView() {
               </option>
             ))}
           </Select>
+
+          {hasFilters && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSearch('');
+                setHouseFilter('');
+                setEventType('all');
+              }}
+            >
+              Reset filters
+            </Button>
+          )}
         </div>
       </Toolbar>
 
@@ -210,7 +224,7 @@ export function ActivityView() {
             return (
               <div
                 key={evt.id}
-                className="flex items-start justify-between gap-4 px-4 py-3 text-xs transition-colors hover:bg-bg-hover/40"
+                className="flex items-start justify-between gap-4 px-4 py-3 text-xs transition-colors hover:bg-bg-hover"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="mt-0.5 shrink-0 rounded border border-border bg-bg-surface p-1.5">

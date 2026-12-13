@@ -423,10 +423,12 @@ export function ClientsView() {
               <Smartphone className="h-3.5 w-3.5 text-fg-secondary" />
               Approve device code
             </Button>
-            <Button variant="primary" onClick={() => openConnectModal()}>
-              <Plus className="h-3.5 w-3.5" />
-              Connect client
-            </Button>
+            {(isLoading || clients.length > 0) && (
+              <Button variant="primary" onClick={() => openConnectModal()}>
+                <Plus className="h-3.5 w-3.5" />
+                Connect client
+              </Button>
+            )}
           </>
         }
       />
@@ -811,7 +813,7 @@ export function ClientsView() {
                       key={ag.id}
                       to={`/agents?agent=${encodeURIComponent(ag.id)}`}
                       onClick={closeDetailDrawer}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-bg-hover/50"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-bg-hover"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 font-mono">

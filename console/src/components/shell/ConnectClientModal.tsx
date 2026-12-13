@@ -231,6 +231,7 @@ export function ConnectClientModal({
 
               <CopyCodeRow
                 prefix="$"
+                wrap
                 code={`hsc connect --server ${normalizedUrl} --auth-key ${generatedKey ?? '<HSC_REGKEY>'}`}
               />
 
