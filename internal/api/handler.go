@@ -71,6 +71,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", h.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 	mux.HandleFunc("GET /api/v1/auth/me", h.handleAuthMe)
+	h.registerDeviceRoutes(mux)
 
 	// Search & Brain Sync WebSocket
 	mux.HandleFunc("GET /api/v1/search", h.requireAuth(h.handleSearch))

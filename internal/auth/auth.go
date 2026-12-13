@@ -131,10 +131,13 @@ type AuditLogEntry struct {
 
 // Service manages authentication, Argon2id credentials, sessions, keys, clients, agents, and audit logging.
 type Service struct {
-	store          *storage.Store
-	acl            *acl.Evaluator
-	metrics        *metrics.Registry
-	sessionTTL     time.Duration
+	store      *storage.Store
+	acl        *acl.Evaluator
+	metrics    *metrics.Registry
+	sessionTTL time.Duration
+
+	// DeviceCodeInterval is the minimum gap between device-code polls (RFC 8628 "interval").
+	DeviceCodeInterval time.Duration
 }
 
 func NewService(store *storage.Store, evaluator *acl.Evaluator, m *metrics.Registry, sessionTTLHours int) *Service {
@@ -146,6 +149,8 @@ func NewService(store *storage.Store, evaluator *acl.Evaluator, m *metrics.Regis
 		acl:        evaluator,
 		metrics:    m,
 		sessionTTL: time.Duration(sessionTTLHours) * time.Hour,
+
+		DeviceCodeInterval: defaultDeviceInterval,
 	}
 }
 
