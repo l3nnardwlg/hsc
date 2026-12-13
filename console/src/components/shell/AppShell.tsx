@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,16 +8,18 @@ import {
   Laptop,
   Terminal,
   ChevronDown,
-  Radio,
+  KeyRound,
   ExternalLink,
   BookOpen,
   LogOut,
+  LayoutDashboard,
   Building2,
   MonitorSmartphone,
   Bot,
   Activity,
   ShieldCheck,
   Settings,
+  Smartphone,
   Menu,
   X,
 } from 'lucide-react';
@@ -32,6 +34,20 @@ import { GlobalSearchModal } from './GlobalSearchModal';
 import { ConnectClientModal } from './ConnectClientModal';
 
 const GITHUB_REPO_URL = 'https://github.com/l3nnardwlg/hsc';
+
+export interface ShellActionsContextValue {
+  openConnectModal: (context?: { house?: string; stack?: string }) => void;
+  openSearchModal: () => void;
+}
+
+const ShellActionsContext = createContext<ShellActionsContextValue>({
+  openConnectModal: () => {},
+  openSearchModal: () => {},
+});
+
+export function useShellActions(): ShellActionsContextValue {
+  return useContext(ShellActionsContext);
+}
 
 interface NavEntry {
   to: string;
@@ -50,7 +66,7 @@ function BrandMark({ className }: { className?: string }) {
   return (
     <span
       className={clsx(
-        'flex h-8 w-8 items-center justify-center rounded-md bg-accent-solid text-accent-fg',
+        'flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent-solid text-accent-fg shadow-sm',
         className,
       )}
     >
@@ -72,7 +88,7 @@ function BrandMark({ className }: { className?: string }) {
  * current path is fine.
  *   fresh instance (no users)  -> /onboarding
  *   signed out                 -> /login
- *   signed in on login/setup   -> /houses
+ *   signed in on login/setup   -> /overview (or ?next=)
  * An unreachable server yields a synthetic status without `authenticated`, so no
  * redirect happens and views show their own offline banner.
  */
@@ -87,19 +103,21 @@ function resolveGateRedirect(
   if (status.onboardingRequired) return onOnboarding ? null : '/onboarding';
   if (status.authenticated === false) {
     if (onLogin) return null;
-    // Remember where the user was headed (e.g. /device?code=...) so login can resume it.
     const target = pathname + search;
-    return target === '/' ? '/login' : `/login?next=${encodeURIComponent(target)}`;
+    return target === '/' || target === '/overview'
+      ? '/login'
+      : `/login?next=${encodeURIComponent(target)}`;
   }
   if (status.authenticated === true && (onLogin || onOnboarding)) {
-    return safeNextPath(new URLSearchParams(search).get('next')) ?? '/houses';
+    return safeNextPath(new URLSearchParams(search).get('next')) ?? '/overview';
   }
   return null;
 }
 
 /** Accepts only same-origin app paths, so `?next=` can never become an open redirect. */
 export function safeNextPath(next: string | null): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\'))
+    return null;
   if (next.startsWith('/login') || next.startsWith('/onboarding')) return null;
   return next;
 }
@@ -113,8 +131,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [connectContext, setConnectContext] = useState<{ house?: string; stack?: string }>({});
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+
+  const openConnectModal = useCallback((ctx?: { house?: string; stack?: string }) => {
+    setConnectContext(ctx ?? {});
+    setConnectOpen(true);
+  }, []);
+
+  const openSearchModal = useCallback(() => {
+    setSearchOpen(true);
+  }, []);
+
+  const shellActions = useMemo(
+    () => ({ openConnectModal, openSearchModal }),
+    [openConnectModal, openSearchModal],
+  );
 
   const { data: status, isLoading: statusLoading } = useQuery({
     queryKey: ['instance-status'],
@@ -122,8 +155,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refetchInterval: 10_000,
   });
 
-  // Decided during render (not in an effect) so protected views never mount, and never
-  // fire their authenticated requests, before the user is sent to onboarding or login.
   const gateRedirect = status
     ? resolveGateRedirect(status, location.pathname, location.search)
     : null;
@@ -142,7 +173,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
       }
-      if (e.key === 'Escape') setNavOpen(false);
+      if (e.key === 'Escape') {
+        setNavOpen(false);
+        setUserMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -153,7 +187,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setNavOpen(false);
   }, [location.pathname]);
 
-  // Lock body scroll while the mobile drawer is open.
   useEffect(() => {
     document.body.style.overflow = navOpen ? 'hidden' : '';
     return () => {
@@ -170,14 +203,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navGroups: NavGroup[] = [
     {
-      heading: 'Knowledge',
+      heading: 'Workspace',
       items: [
+        {
+          to: '/overview',
+          label: 'Overview',
+          icon: LayoutDashboard,
+          alertCount: status?.counts.openConflicts,
+        },
         {
           to: '/houses',
           label: 'Houses',
           icon: Building2,
           count: status?.counts.houses,
-          alertCount: status?.counts.openConflicts,
         },
       ],
     },
@@ -214,14 +252,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   ];
 
-  const syncLabel = !serverOnline ? 'Server offline' : effectiveWs ? 'Live sync' : 'Sync paused';
+  const syncLabel = !serverOnline
+    ? 'Server offline'
+    : effectiveWs
+      ? 'Brain Sync 3s'
+      : 'Sync paused';
   const syncTone = serverOnline ? (effectiveWs ? 'success' : 'warning') : 'error';
 
   const currentSection =
     navGroups.flatMap((g) => g.items).find((i) => location.pathname.startsWith(i.to))?.label ??
     'Console';
 
-  // Login, first-run onboarding and device approval are standalone flows: no sidebar, no topbar.
   const bare =
     location.pathname.startsWith('/login') ||
     location.pathname.startsWith('/onboarding') ||
@@ -232,14 +273,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Brand + instance identity */}
       <div className="flex h-topbar shrink-0 items-center justify-between gap-2 border-b border-border px-4">
         <Link
-          to="/houses"
+          to="/overview"
           className="flex min-w-0 items-center gap-2.5 text-fg"
           aria-label="AGF HSC Console Home"
         >
           <BrandMark />
           <span className="min-w-0">
             <span className="block text-sm font-semibold leading-tight tracking-tight">HSC</span>
-            <span className="block truncate text-2xs leading-tight text-fg-secondary">
+            <span className="block truncate font-mono text-2xs leading-tight text-fg-secondary">
               {status?.instanceName ?? 'self-hosted'}
             </span>
           </span>
@@ -258,7 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 py-4">
         {navGroups.map((group) => (
           <div key={group.heading} className="mb-5 last:mb-0">
-            <div className="px-2 pb-1.5 text-2xs font-medium uppercase tracking-wider text-fg-secondary">
+            <div className="px-2 pb-1.5 text-2xs font-medium uppercase tracking-wider text-fg-muted">
               {group.heading}
             </div>
             <ul className="space-y-0.5">
@@ -268,7 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     to={item.to}
                     className={({ isActive }) =>
                       clsx(
-                        'group flex min-h-[44px] items-center gap-2.5 rounded px-2.5 text-xs font-medium transition-colors lg:min-h-[36px]',
+                        'group flex min-h-[44px] items-center gap-2.5 rounded px-2.5 text-xs font-medium transition-colors lg:min-h-[34px]',
                         isActive
                           ? 'bg-accent-subtle text-accent'
                           : 'text-fg-secondary hover:bg-bg-hover hover:text-fg',
@@ -280,7 +321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {item.alertCount !== undefined && item.alertCount > 0 && (
                       <span
                         title={`${item.alertCount} open conflict(s)`}
-                        className="rounded-full border border-status-warning-border bg-status-warning-bg px-1.5 text-2xs font-medium text-status-warning"
+                        className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 font-mono text-2xs font-medium tabular-nums text-status-warning"
                       >
                         {item.alertCount}
                       </span>
@@ -298,8 +339,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      {/* Sidebar footer: version, theme, docs */}
-      <div className="shrink-0 space-y-3 border-t border-border px-4 py-3">
+      {/* Sidebar footer: theme, version, docs */}
+      <div className="shrink-0 space-y-2.5 border-t border-border px-4 py-3">
         <Segmented
           label="Theme selection"
           value={theme}
@@ -324,8 +365,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ]}
         />
         <div className="flex items-center justify-between text-2xs text-fg-secondary">
-          <span className="font-mono">
-            {status?.version ?? 'v0.1.0'} · {status?.protocolVersion ?? 'RFC-0001'}
+          <span className="truncate font-mono">
+            {status?.version ?? 'v0.2.0'} · {status?.protocolVersion ?? 'RFC-0001'}
           </span>
         </div>
         <div className="flex items-center gap-4 text-2xs text-fg-secondary">
@@ -334,7 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="inline-flex items-center gap-1 hover:text-fg"
           >
             <BookOpen className="h-3 w-3" />
-            Docs
+            Architecture
           </Link>
           <a
             href={GITHUB_REPO_URL}
@@ -366,176 +407,197 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (bare) {
-    return <div className="min-h-screen bg-bg-subtle text-fg">{children}</div>;
+    return (
+      <ShellActionsContext.Provider value={shellActions}>
+        <div className="min-h-screen bg-bg-subtle text-fg">{children}</div>
+      </ShellActionsContext.Provider>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-border lg:block">
-        {sidebar}
-      </aside>
+    <ShellActionsContext.Provider value={shellActions}>
+      <div className="min-h-screen bg-bg text-fg">
+        {/* Desktop sidebar */}
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-border lg:block">
+          {sidebar}
+        </aside>
 
-      {/* Mobile drawer */}
-      {navOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-          <div
-            className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
-            onClick={() => setNavOpen(false)}
-            aria-hidden
-          />
-          <aside className="relative h-full w-[min(18rem,85vw)] border-r border-border shadow-lg">
-            {sidebar}
-          </aside>
-        </div>
-      )}
-
-      <div className="flex min-h-screen flex-col lg:pl-sidebar">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
-          <div className="flex h-topbar items-center gap-3 px-4 lg:px-6">
-            <button
-              type="button"
-              onClick={() => setNavOpen(true)}
-              aria-label="Open navigation"
-              className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-
-            <div className="flex min-w-0 items-center gap-2 text-xs">
-              <span className="hidden truncate text-fg-secondary sm:inline">
-                {status?.instanceName ?? 'self-hosted'}
-              </span>
-              <span className="hidden select-none text-border-strong sm:inline">/</span>
-              <span className="truncate font-medium text-fg">{currentSection}</span>
-            </div>
-
+        {/* Mobile drawer */}
+        {navOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
             <div
-              className="ml-2 hidden items-center gap-2 rounded-full border border-border bg-bg-surface px-2.5 py-1 text-2xs text-fg-secondary sm:inline-flex"
-              title={
-                lastSyncTickAt
-                  ? `Brain Sync 3s cadence · Last tick ${lastSyncTickAt}`
-                  : 'Server & Brain Sync WebSocket state'
-              }
-            >
-              <StatusDot tone={syncTone} pulse={Boolean(effectiveWs)} />
-              <span>{syncLabel}</span>
-            </div>
+              className="absolute inset-0 bg-bg/70 backdrop-blur-sm"
+              onClick={() => setNavOpen(false)}
+              aria-hidden
+            />
+            <aside className="relative h-full w-[min(18rem,85vw)] border-r border-border shadow-lg">
+              {sidebar}
+            </aside>
+          </div>
+        )}
 
-            <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-h-screen flex-col lg:pl-sidebar">
+          {/* Top bar */}
+          <header className="sticky top-0 z-20 border-b border-border bg-bg/95 backdrop-blur">
+            <div className="flex h-topbar items-center gap-3 px-4 lg:px-6">
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
-                className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg-secondary transition-colors hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0"
-                aria-label="Global search"
+                onClick={() => setNavOpen(true)}
+                aria-label="Open navigation"
+                className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded text-fg-secondary hover:bg-bg-hover hover:text-fg lg:hidden"
               >
-                <Search className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Search knowledge</span>
-                <kbd className="hidden rounded border border-border bg-bg-surface px-1.5 font-mono text-2xs text-fg-secondary md:inline-block">
-                  Ctrl K
-                </kbd>
+                <Menu className="h-5 w-5" />
               </button>
 
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => setConnectOpen(true)}
-                className="hidden sm:inline-flex"
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                <span>Connect client</span>
-              </Button>
+              <div className="flex min-w-0 items-center gap-2 text-xs">
+                <span className="hidden truncate font-mono text-fg-secondary sm:inline">
+                  {status?.instanceName ?? 'self-hosted'}
+                </span>
+                <span className="hidden select-none text-border-strong sm:inline">/</span>
+                <span className="truncate font-medium text-fg">{currentSection}</span>
+              </div>
 
-              {/* User Account Dropdown */}
-              <div className="relative">
+              <div
+                className="ml-1 hidden items-center gap-2 rounded border border-border bg-bg-surface px-2 py-1 text-2xs text-fg-secondary sm:inline-flex"
+                title={
+                  lastSyncTickAt
+                    ? `Brain Sync 3s cadence · Last tick ${lastSyncTickAt}`
+                    : 'Server & Brain Sync WebSocket state'
+                }
+              >
+                <StatusDot tone={syncTone} pulse={Boolean(effectiveWs)} />
+                <span>{syncLabel}</span>
+              </div>
+
+              <div className="ml-auto flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setUserMenuOpen((o) => !o)}
-                  aria-expanded={userMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label="User account menu"
-                  className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated pl-1.5 pr-2 text-xs text-fg hover:bg-bg-hover"
+                  onClick={() => setSearchOpen(true)}
+                  className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated px-3 text-xs text-fg-secondary transition-colors hover:border-fg-muted hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0"
+                  aria-label="Global search"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-subtle text-2xs font-semibold uppercase text-accent">
-                    {(status?.currentUser.handle ?? 'admin').slice(0, 1)}
-                  </span>
-                  <span className="hidden sm:inline">{status?.currentUser.handle ?? 'admin'}</span>
-                  <ChevronDown className="h-3 w-3 text-fg-secondary" />
+                  <Search className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Search or jump to /H&#123;…&#125;</span>
+                  <kbd className="hidden rounded border border-border bg-bg-surface px-1.5 font-mono text-2xs text-fg-muted md:inline-block">
+                    Ctrl K
+                  </kbd>
                 </button>
 
-                {userMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 z-40 mt-1.5 w-64 rounded-md border border-border bg-bg-elevated py-1.5 text-xs shadow-lg"
+                {/* Secondary variant so the active page's primary CTA retains Von Restorff focus */}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openConnectModal()}
+                  className="hidden sm:inline-flex"
+                >
+                  <Terminal className="h-3.5 w-3.5 text-fg-secondary" />
+                  <span>Connect client</span>
+                </Button>
+
+                {/* User Account Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((o) => !o)}
+                    aria-expanded={userMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label="User account menu"
+                    className="flex h-9 items-center gap-2 rounded border border-border-strong bg-bg-elevated pl-1.5 pr-2 text-xs text-fg hover:bg-bg-hover"
                   >
-                    <div className="border-b border-border px-3 py-2">
-                      <div className="font-medium text-fg">
-                        {status?.currentUser.displayName ?? 'Instance Administrator'}
-                      </div>
-                      <div className="text-2xs text-fg-secondary">
-                        <span className="font-mono">@{status?.currentUser.handle ?? 'admin'}</span>{' '}
-                        · {status?.currentUser.role ?? 'owner'}
-                      </div>
-                    </div>
+                    <span className="flex h-6 w-6 items-center justify-center rounded bg-accent-subtle font-mono text-2xs font-semibold uppercase text-accent">
+                      {(status?.currentUser.handle ?? 'admin').slice(0, 1)}
+                    </span>
+                    <span className="hidden font-mono sm:inline">
+                      {status?.currentUser.handle ?? 'admin'}
+                    </span>
+                    <ChevronDown className="h-3 w-3 text-fg-secondary" />
+                  </button>
 
-                    <div className="py-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          setConnectOpen(true);
-                        }}
-                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover"
-                      >
-                        <Terminal className="h-3.5 w-3.5 text-fg-secondary" />
-                        Connect HSC client…
-                      </button>
-                      <Link
-                        to="/access"
-                        role="menuitem"
-                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
-                      >
-                        <Radio className="h-3.5 w-3.5 text-fg-secondary" />
-                        Registration keys &amp; tokens
-                      </Link>
-                    </div>
+                  {userMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-40 mt-1.5 w-64 rounded-md border border-border-strong bg-bg-elevated py-1.5 text-xs shadow-lg"
+                    >
+                      <div className="border-b border-border px-3 py-2">
+                        <div className="font-medium text-fg">
+                          {status?.currentUser.displayName ?? 'Instance Administrator'}
+                        </div>
+                        <div className="text-2xs text-fg-secondary">
+                          <span className="font-mono">
+                            @{status?.currentUser.handle ?? 'admin'}
+                          </span>{' '}
+                          · {status?.currentUser.role ?? 'owner'}
+                        </div>
+                      </div>
 
-                    <div className="border-t border-border pt-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          logoutMutation.mutate();
-                        }}
-                        disabled={logoutMutation.isPending}
-                        className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover disabled:opacity-50"
-                      >
-                        <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
-                        {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
-                      </button>
+                      <div className="py-1">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            openConnectModal();
+                          }}
+                          className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover"
+                        >
+                          <Terminal className="h-3.5 w-3.5 text-fg-secondary" />
+                          Connect HSC client…
+                        </button>
+                        <Link
+                          to="/device"
+                          role="menuitem"
+                          className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
+                        >
+                          <Smartphone className="h-3.5 w-3.5 text-fg-secondary" />
+                          Approve device code
+                        </Link>
+                        <Link
+                          to="/access?tab=keys-tokens"
+                          role="menuitem"
+                          className="flex min-h-[36px] w-full items-center gap-2 px-3 text-fg hover:bg-bg-hover"
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-fg-secondary" />
+                          Registration keys &amp; tokens
+                        </Link>
+                      </div>
+
+                      <div className="border-t border-border pt-1">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            logoutMutation.mutate();
+                          }}
+                          disabled={logoutMutation.isPending}
+                          className="flex min-h-[36px] w-full items-center gap-2 px-3 text-left text-fg hover:bg-bg-hover disabled:opacity-50"
+                        >
+                          <LogOut className="h-3.5 w-3.5 text-fg-secondary" />
+                          {logoutMutation.isPending ? 'Signing out…' : 'Sign out'}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        {/* Main Content Container */}
-        <main className="mx-auto w-full max-w-page flex-1 px-4 py-6 lg:px-8 lg:py-8">
-          {children}
-        </main>
+          {/* Main Content Container */}
+          <main className="mx-auto w-full max-w-page flex-1 px-4 py-6 lg:px-8 lg:py-7">
+            {children}
+          </main>
+        </div>
+
+        <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <ConnectClientModal
+          open={connectOpen}
+          onClose={() => setConnectOpen(false)}
+          serverUrl={serverUrl}
+          defaultHouse={connectContext.house}
+          defaultStack={connectContext.stack}
+        />
       </div>
-
-      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <ConnectClientModal
-        open={connectOpen}
-        onClose={() => setConnectOpen(false)}
-        serverUrl={serverUrl}
-      />
-    </div>
+    </ShellActionsContext.Provider>
   );
 }

@@ -52,6 +52,7 @@ export function ApiProvider({
         void queryClient.invalidateQueries({ queryKey: ['stacks'] });
         void queryClient.invalidateQueries({ queryKey: ['chips'] });
         void queryClient.invalidateQueries({ queryKey: ['revisions'] });
+        void queryClient.invalidateQueries({ queryKey: ['conflicts'] });
         void queryClient.invalidateQueries({ queryKey: ['clients'] });
         void queryClient.invalidateQueries({ queryKey: ['agents'] });
       }

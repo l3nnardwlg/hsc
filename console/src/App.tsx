@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './state/ThemeContext';
 import { ApiProvider } from './state/ApiContext';
 import { AppShell } from './components/shell/AppShell';
+import { OverviewView } from './views/OverviewView';
 import { HousesView } from './views/HousesView';
 import { KnowledgeExplorerView } from './views/KnowledgeExplorerView';
 import { ClientsView } from './views/ClientsView';
@@ -28,7 +29,8 @@ export function AppRoutes() {
   return (
     <AppShell>
       <Routes>
-        <Route path="/" element={<Navigate to="/houses" replace />} />
+        <Route path="/" element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={<OverviewView />} />
         <Route path="/houses" element={<HousesView />} />
         <Route path="/houses/:houseAlias" element={<KnowledgeExplorerView />} />
         <Route
@@ -51,7 +53,7 @@ export function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingView />} />
         <Route path="/login" element={<LoginView />} />
         <Route path="/device" element={<DeviceApprovalView />} />
-        <Route path="*" element={<Navigate to="/houses" replace />} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
       </Routes>
     </AppShell>
   );

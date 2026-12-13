@@ -174,10 +174,103 @@ describe('HSC Web Console (live API only)', () => {
     expect(await screen.findByText('Welcome to AGF HSC')).toBeInTheDocument();
   });
 
-  it('moves a signed-in user off /login and /onboarding', async () => {
+  it('moves a signed-in user off /login and /onboarding to /overview', async () => {
     stubApi({ '/instance/status': instanceStatus, '/houses': [] });
     renderAtRoute('/login');
-    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+    expect(await screen.findByText('Instance Readiness Checklist')).toBeInTheDocument();
+    expect(lastLocation()).toBe('/overview');
+  });
+
+  it('renders real Overview metrics, unresolved conflicts, and activity without fabricated numbers', async () => {
+    stubApi({
+      '/instance/status': {
+        ...instanceStatus,
+        counts: {
+          houses: 1,
+          connectedClients: 1,
+          totalClients: 2,
+          activeAgents: 1,
+          openConflicts: 1,
+        },
+      },
+      '/houses': [
+        {
+          alias: 'zeitgeist',
+          description: 'Core architecture',
+          rfcAliasCompliant: true,
+          stackCount: 2,
+          chipCount: 4,
+          openConflictsCount: 1,
+          connectedAgentsCount: 1,
+          activeClientsCount: 1,
+          defaultStack: 'Auth.v1',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-02T00:00:00Z',
+          updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+        },
+      ],
+      '/conflicts': [
+        {
+          houseAlias: 'zeitgeist',
+          stackAlias: 'Auth.v1',
+          alias: 'Token Policy',
+          canonicalAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}/I',
+          cliReference: 'zeitgeist/Auth.v1/"Token Policy"',
+          indexContent: '# Policy',
+          contentType: 'markdown',
+          currentRevisionId: 'rev_001',
+          parentRevisionId: null,
+          author: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+          approvalState: 'human-approved',
+          tags: [],
+          relatedAddresses: [],
+          conflictStatus: 'conflicted',
+          conflictVariants: [
+            {
+              id: 'var_1',
+              clientHash: 'a1b2c3',
+              clientName: 'win-dev',
+              variantAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}{a1b2c3}/I',
+              baseRevisionId: 'rev_000',
+              revisionId: 'rev_002',
+              indexContent: '# Policy v2',
+              author: { id: 'a1', handle: 'claude', displayName: 'Claude', kind: 'agent' },
+              detectedAt: '2026-01-02T00:00:00Z',
+              summary: 'Update token TTL',
+            },
+          ],
+          sizeBytes: 64,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-02T00:00:00Z',
+          permissions: {
+            canRead: true,
+            canWrite: true,
+            canApprove: true,
+            canResolveConflict: true,
+          },
+        },
+      ],
+      '/activity': {
+        items: [
+          {
+            id: 'ev_1',
+            type: 'conflict.detected',
+            timestamp: '2026-01-02T00:00:00Z',
+            actor: { id: 'a1', handle: 'claude', displayName: 'Claude', kind: 'agent' },
+            hsciAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}/I',
+            summary: 'Preserved concurrent conflict variant {a1b2c3}',
+          },
+        ],
+        total: 1,
+        nextCursor: null,
+      },
+    });
+    renderAtRoute('/overview');
+    expect(await screen.findByText('1 House')).toBeInTheDocument();
+    expect(screen.getByText('2 Stacks · 4 Chips')).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Token Policy')).toBeInTheDocument();
+    expect(screen.getByText('Preserved concurrent conflict variant {a1b2c3}')).toBeInTheDocument();
   });
 
   it('keeps the device code through sign-in by carrying it in ?next=', async () => {
@@ -200,7 +293,8 @@ describe('HSC Web Console (live API only)', () => {
   it('ignores ?next= values that leave the app', async () => {
     stubApi({ '/instance/status': instanceStatus, '/houses': [] });
     renderAtRoute('/login?next=%2F%2Fevil.example.com');
-    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+    expect(await screen.findByText('Instance Readiness Checklist')).toBeInTheDocument();
+    expect(lastLocation()).toBe('/overview');
   });
 
   it('shows who is asking and approves the device', async () => {

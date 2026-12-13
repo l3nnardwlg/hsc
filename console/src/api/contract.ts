@@ -65,6 +65,7 @@ export interface CreateChipInput {
   indexContent: string;
   summary: string;
   tags?: string[];
+  relatedAddresses?: string[];
 }
 
 export interface UpdateChipIndexInput {
@@ -75,6 +76,8 @@ export interface UpdateChipIndexInput {
   indexContent: string;
   summary: string;
   approvalState?: ApprovalState;
+  tags?: string[];
+  relatedAddresses?: string[];
 }
 
 export interface ResolveConflictInput {
@@ -168,7 +171,7 @@ export interface HscApiClient {
   logout(): Promise<void>;
   globalSearch(query: string): Promise<SearchResultItem[]>;
 
-  // Houses, Stacks, Chips, Revisions
+  // Houses, Stacks, Chips, Revisions & Conflicts
   listHouses(): Promise<House[]>;
   getHouse(houseAlias: string): Promise<House>;
   createHouse(input: CreateHouseInput): Promise<House>;
@@ -181,6 +184,7 @@ export interface HscApiClient {
   createChip(input: CreateChipInput): Promise<Chip>;
   updateChipIndex(input: UpdateChipIndexInput): Promise<Chip>;
   resolveChipConflict(input: ResolveConflictInput): Promise<Chip>;
+  listOpenConflicts(houseAlias?: string): Promise<Chip[]>;
 
   listRevisions(
     houseAlias: string,

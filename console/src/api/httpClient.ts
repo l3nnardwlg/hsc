@@ -255,6 +255,11 @@ export class HttpHscApiClient implements HscApiClient {
     );
   }
 
+  listOpenConflicts(houseAlias?: string): Promise<Chip[]> {
+    const qs = houseAlias ? `?house=${encodeURIComponent(houseAlias)}` : '';
+    return this.request<Chip[]>(`/conflicts${qs}`);
+  }
+
   listRevisions(houseAlias: string, stackAlias: string, chipAlias?: string): Promise<Revision[]> {
     const suffix = chipAlias ? `?chip=${encodeURIComponent(chipAlias)}` : '';
     return this.request<Revision[]>(
