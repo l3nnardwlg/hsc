@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../state/ThemeContext';
 import { ApiProvider } from '../state/ApiContext';
@@ -13,7 +13,7 @@ import { AppRoutes } from '../App';
 type Route = unknown | ((url: string) => unknown);
 
 function stubApi(routes: Record<string, Route>, status = 200) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
     const path = url.replace(/^.*\/api\/v1/, '');
     const key = Object.keys(routes).find((k) => path === k || path.startsWith(`${k}?`));
@@ -48,6 +48,30 @@ const instanceStatus = {
   counts: { houses: 0, connectedClients: 0, totalClients: 0, activeAgents: 0, openConflicts: 0 },
 };
 
+const deviceRequest = {
+  userCode: 'BCDF-GHJK',
+  clientName: 'dev-laptop',
+  os: 'Windows',
+  arch: 'amd64',
+  clientVersion: '0.1.0',
+  requestedFrom: '192.168.1.20',
+  status: 'pending',
+  expiresAt: '2099-01-01T00:00:00Z',
+};
+
+let currentLocation = '';
+
+function LocationProbe() {
+  const loc = useLocation();
+  currentLocation = loc.pathname + loc.search;
+  return null;
+}
+
+/** Path plus query the router ended up on, so redirects can be asserted exactly. */
+function lastLocation() {
+  return currentLocation;
+}
+
 function renderAtRoute(route: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -58,6 +82,7 @@ function renderAtRoute(route: string) {
             initialEntries={[route]}
             future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
           >
+            <LocationProbe />
             <AppRoutes />
           </MemoryRouter>
         </ApiProvider>
@@ -153,6 +178,78 @@ describe('HSC Web Console (live API only)', () => {
     stubApi({ '/instance/status': instanceStatus, '/houses': [] });
     renderAtRoute('/login');
     expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+  });
+
+  it('keeps the device code through sign-in by carrying it in ?next=', async () => {
+    stubApi({ '/instance/status': { ...instanceStatus, authenticated: false } });
+    renderAtRoute('/device?code=BCDF-GHJK');
+    expect(await screen.findByText('Sign in to HSC')).toBeInTheDocument();
+    expect(lastLocation()).toBe('/login?next=%2Fdevice%3Fcode%3DBCDF-GHJK');
+  });
+
+  it('returns a signed-in user to the page stored in ?next=', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/auth/device/lookup': deviceRequest,
+    });
+    renderAtRoute('/login?next=%2Fdevice%3Fcode%3DBCDF-GHJK');
+    expect(await screen.findByText('Connect a device')).toBeInTheDocument();
+    expect(await screen.findByTestId('user-code')).toHaveTextContent('BCDF-GHJK');
+  });
+
+  it('ignores ?next= values that leave the app', async () => {
+    stubApi({ '/instance/status': instanceStatus, '/houses': [] });
+    renderAtRoute('/login?next=%2F%2Fevil.example.com');
+    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+  });
+
+  it('shows who is asking and approves the device', async () => {
+    const fetchMock = stubApi({
+      '/instance/status': instanceStatus,
+      '/auth/device/lookup': deviceRequest,
+      '/auth/device/decision': {},
+    });
+    renderAtRoute('/device?code=BCDF-GHJK');
+
+    expect(await screen.findByTestId('user-code')).toHaveTextContent('BCDF-GHJK');
+    expect(screen.getByText('dev-laptop')).toBeInTheDocument();
+    expect(screen.getByText('Windows / amd64')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve device' }));
+    expect(await screen.findByText('Device approved')).toBeInTheDocument();
+
+    const decision = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/auth/device/decision'));
+    expect(JSON.parse(String((decision?.[1] as RequestInit).body))).toEqual({
+      userCode: 'BCDF-GHJK',
+      approve: true,
+    });
+  });
+
+  it('lets the user deny a device request', async () => {
+    const fetchMock = stubApi({
+      '/instance/status': instanceStatus,
+      '/auth/device/lookup': deviceRequest,
+      '/auth/device/decision': {},
+    });
+    renderAtRoute('/device?code=BCDF-GHJK');
+    fireEvent.click(await screen.findByRole('button', { name: 'Deny' }));
+    expect(await screen.findByText('Request denied')).toBeInTheDocument();
+    const decision = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/auth/device/decision'));
+    expect(JSON.parse(String((decision?.[1] as RequestInit).body)).approve).toBe(false);
+  });
+
+  it('explains an unknown or expired device code instead of a raw error', async () => {
+    stubApi({ '/instance/status': instanceStatus });
+    renderAtRoute('/device?code=ZZZZ-ZZZZ');
+    expect(
+      await screen.findByText('No pending request matches this code. Check it and try again.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks for a code when none is in the link', async () => {
+    stubApi({ '/instance/status': instanceStatus });
+    renderAtRoute('/device');
+    expect(await screen.findByLabelText('Code from your terminal')).toBeInTheDocument();
   });
 
   it('requires matching passwords before the administrator step can continue', async () => {

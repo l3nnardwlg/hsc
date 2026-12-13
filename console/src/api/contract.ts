@@ -148,8 +148,22 @@ export type SyncStreamListener = (event: {
   wsState?: 'connected' | 'reconnecting' | 'disconnected';
 }) => void;
 
+/** A client waiting for approval via `hsc connect` (device authorization grant). */
+export interface DeviceRequest {
+  userCode: string;
+  clientName: string;
+  os: string;
+  arch: string;
+  clientVersion: string;
+  requestedFrom: string;
+  status: 'pending' | 'approved' | 'denied' | 'consumed';
+  expiresAt: string;
+}
+
 export interface HscApiClient {
   getInstanceStatus(): Promise<InstanceStatus>;
+  lookupDeviceRequest(userCode: string): Promise<DeviceRequest>;
+  decideDeviceRequest(userCode: string, approve: boolean): Promise<void>;
   login(identifier: string, password: string): Promise<void>;
   logout(): Promise<void>;
   globalSearch(query: string): Promise<SearchResultItem[]>;

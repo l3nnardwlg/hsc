@@ -76,14 +76,32 @@ function BrandMark({ className }: { className?: string }) {
  * An unreachable server yields a synthetic status without `authenticated`, so no
  * redirect happens and views show their own offline banner.
  */
-function resolveGateRedirect(status: InstanceStatus, pathname: string): string | null {
+function resolveGateRedirect(
+  status: InstanceStatus,
+  pathname: string,
+  search: string,
+): string | null {
   const onOnboarding = pathname.startsWith('/onboarding');
   const onLogin = pathname.startsWith('/login');
 
   if (status.onboardingRequired) return onOnboarding ? null : '/onboarding';
-  if (status.authenticated === false) return onLogin ? null : '/login';
-  if (status.authenticated === true && (onLogin || onOnboarding)) return '/houses';
+  if (status.authenticated === false) {
+    if (onLogin) return null;
+    // Remember where the user was headed (e.g. /device?code=...) so login can resume it.
+    const target = pathname + search;
+    return target === '/' ? '/login' : `/login?next=${encodeURIComponent(target)}`;
+  }
+  if (status.authenticated === true && (onLogin || onOnboarding)) {
+    return safeNextPath(new URLSearchParams(search).get('next')) ?? '/houses';
+  }
   return null;
+}
+
+/** Accepts only same-origin app paths, so `?next=` can never become an open redirect. */
+export function safeNextPath(next: string | null): string | null {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
+  if (next.startsWith('/login') || next.startsWith('/onboarding')) return null;
+  return next;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -106,7 +124,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Decided during render (not in an effect) so protected views never mount, and never
   // fire their authenticated requests, before the user is sent to onboarding or login.
-  const gateRedirect = status ? resolveGateRedirect(status, location.pathname) : null;
+  const gateRedirect = status
+    ? resolveGateRedirect(status, location.pathname, location.search)
+    : null;
 
   const logoutMutation = useMutation({
     mutationFn: () => api.logout(),
@@ -201,9 +221,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     navGroups.flatMap((g) => g.items).find((i) => location.pathname.startsWith(i.to))?.label ??
     'Console';
 
-  // Login and first-run onboarding are standalone flows: no sidebar, no topbar.
+  // Login, first-run onboarding and device approval are standalone flows: no sidebar, no topbar.
   const bare =
-    location.pathname.startsWith('/login') || location.pathname.startsWith('/onboarding');
+    location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/onboarding') ||
+    location.pathname.startsWith('/device');
 
   const sidebar = (
     <div className="flex h-full flex-col bg-bg-subtle">

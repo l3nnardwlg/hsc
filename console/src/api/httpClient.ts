@@ -25,6 +25,7 @@ import {
   type CreateRegistrationKeyInput,
   type CreateStackInput,
   type CreateUserInput,
+  type DeviceRequest,
   type HscApiClient,
   HscApiError,
   type ResolveConflictInput,
@@ -168,6 +169,19 @@ export class HttpHscApiClient implements HscApiClient {
 
   async logout(): Promise<void> {
     await this.request<void>('/auth/logout', { method: 'POST' });
+  }
+
+  lookupDeviceRequest(userCode: string): Promise<DeviceRequest> {
+    return this.request<DeviceRequest>(
+      `/auth/device/lookup?code=${encodeURIComponent(userCode)}`,
+    );
+  }
+
+  async decideDeviceRequest(userCode: string, approve: boolean): Promise<void> {
+    await this.request<void>('/auth/device/decision', {
+      method: 'POST',
+      body: JSON.stringify({ userCode, approve }),
+    });
   }
 
   listHouses(): Promise<House[]> {
