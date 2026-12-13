@@ -1,0 +1,111 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --hsc-bg: #FFFFFF;
+    --hsc-surface: #F5F5F5;
+    --hsc-surface-subtle: #FAFAFA;
+    --hsc-surface-elevated: #FFFFFF;
+    --hsc-surface-hover: #EFEFEF;
+    --hsc-surface-active: #E8E8E8;
+    --hsc-fg: #171717;
+    --hsc-fg-secondary: #737373;
+    --hsc-fg-muted: #9CA3AF;
+    --hsc-fg-inverse: #FFFFFF;
+    --hsc-border: #E5E5E5;
+    --hsc-border-strong: #D4D4D4;
+    --hsc-border-subtle: #EFEFEF;
+    --hsc-accent: #2563EB;
+    --hsc-accent-hover: #1D4ED8;
+    --hsc-accent-subtle: rgba(37, 99, 235, 0.08);
+    --hsc-accent-fg: #FFFFFF;
+    --hsc-success: #16A34A;
+    --hsc-success-bg: rgba(22, 163, 74, 0.08);
+    --hsc-success-border: rgba(22, 163, 74, 0.25);
+    --hsc-warning: #D97706;
+    --hsc-warning-bg: rgba(217, 119, 6, 0.09);
+    --hsc-warning-border: rgba(217, 119, 6, 0.28);
+    --hsc-error: #DC2626;
+    --hsc-error-bg: rgba(220, 38, 38, 0.08);
+    --hsc-error-border: rgba(220, 38, 38, 0.28);
+    color-scheme: light;
+  }
+
+  .dark {
+    --hsc-bg: #0C0C0D;
+    --hsc-surface: #141416;
+    --hsc-surface-subtle: #101012;
+    --hsc-surface-elevated: #18181B;
+    --hsc-surface-hover: #1F1F23;
+    --hsc-surface-active: #27272C;
+    --hsc-fg: #F4F4F5;
+    --hsc-fg-secondary: #A1A1AA;
+    --hsc-fg-muted: #71717A;
+    --hsc-fg-inverse: #0C0C0D;
+    --hsc-border: #26262A;
+    --hsc-border-strong: #38383E;
+    --hsc-border-subtle: #1C1C20;
+    --hsc-accent: #3B82F6;
+    --hsc-accent-hover: #60A5FA;
+    --hsc-accent-subtle: rgba(59, 130, 246, 0.14);
+    --hsc-accent-fg: #FFFFFF;
+    --hsc-success: #22C55E;
+    --hsc-success-bg: rgba(34, 197, 94, 0.12);
+    --hsc-success-border: rgba(34, 197, 94, 0.3);
+    --hsc-warning: #F59E0B;
+    --hsc-warning-bg: rgba(245, 158, 11, 0.12);
+    --hsc-warning-border: rgba(245, 158, 11, 0.3);
+    --hsc-error: #EF4444;
+    --hsc-error-bg: rgba(239, 68, 68, 0.12);
+    --hsc-error-border: rgba(239, 68, 68, 0.3);
+    color-scheme: dark;
+  }
+
+  * {
+    border-color: var(--hsc-border);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100vh;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-feature-settings: 'liga' 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--hsc-accent);
+    outline-offset: 1px;
+  }
+}
+
+/* Restrained custom scrollbars for high-density trees and tables */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--hsc-border-strong);
+  border-radius: 3px;
+}
