@@ -15,10 +15,7 @@ function renderAtRoute(route: string) {
     <QueryClientProvider client={qc}>
       <ThemeProvider>
         <ApiProvider>
-          <MemoryRouter
-            initialEntries={[route]}
-            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-          >
+          <MemoryRouter initialEntries={[route]}>
             <AppRoutes />
           </MemoryRouter>
         </ApiProvider>

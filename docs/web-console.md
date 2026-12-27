@@ -1,6 +1,6 @@
 # AGF HSC — Self-Hosted Web Console Architecture & Integration Specification
 
-**Status:** Implemented (`console/`)  
+**Status:** Console implemented (`console/`); auth-only backend foundation implemented (`server/`); HSCI API integration pending.
 **Source Specifications:** [`readme.md`](../readme.md), [`infos.md`](../infos.md), [`plan1.md`](../plan1.md) (RFC-0001 Draft v0.1)
 
 ---
@@ -32,13 +32,14 @@ Per repository governance, the existing specification documents (`plan1.md`, `in
 | Layer | Choice | Rationale |
 |---|---|---|
 | UI Framework | React 18 + TypeScript 5.7 (`strict: true`) | Predictable component model, strict compile-time safety (`noUncheckedIndexedAccess`), tiny static output |
+| Routing | React Router 7 | Client-side navigation and deep links for the console |
 | Build Tool | Vite 6 | Compiles to static assets (`console/dist/`) embeddable directly into the `hsc` server binary or static container without a production Node.js runtime |
 | Styling & Tokens | Tailwind CSS 3 + CSS Custom Properties | Semantic monochrome light/dark/system tokens (`#FFFFFF` / `#F5F5F5` / `#171717` / `#2563EB` light; `#0C0C0D` / `#141416` / `#F4F4F5` dark), subtle 1px borders, zero AI gradients |
 | Typography | `@fontsource/inter` & `@fontsource/jetbrains-mono` | Locally bundled WOFF2 font subsets — zero Google Fonts or external CDN requests (airgap-safe) |
 | Data & Tables | `@tanstack/react-query` & `@tanstack/react-table` | Deterministic cache invalidation on 3s Brain Sync events and high-density sortable tables for 32+ concurrent agents |
 | Markdown | `react-markdown` + `remark-gfm` | Renders React VDOM directly (no `dangerouslySetInnerHTML`) with URI scheme sanitization (`javascript:`, `data:`, `vbscript:` blocked) |
 | Diff Engine | Pure TypeScript LCS (`src/lib/diff.ts`) | Zero external diff library bloat; supports both unified and side-by-side split revision/conflict comparison |
-| Tests | Vitest + Testing Library | Fast local verification of HSCI grammar, non-destructive conflict invariants, diff computation, and UI views |
+| Tests | Vitest 4 + Testing Library | Fast local verification of HSCI grammar, non-destructive conflict invariants, diff computation, authentication screens, and UI views |
 
 ---
 
@@ -73,9 +74,9 @@ console/src/
 
 ---
 
-## 4. Missing Backend Endpoint Inventory (`server/`)
+## 4. Backend Endpoint Contract & Implementation Status (`server/`)
 
-Because `server/` currently contains no backend implementation, the console defines and targets the following clean REST + WebSocket contract under `/api/v1`:
+The first backend milestone in `server/` implements PostgreSQL-backed accounts, email verification, login/session endpoints, liveness, and readiness. The console now has sign-in and registration screens connected to those auth routes. The backend does not yet implement the HSCI endpoints below, client/agent APIs, or WebSocket sync. See [`server/README.md`](../server/README.md) for the implemented auth API and deployment limitations.
 
 | Method & Path | Purpose | Notes / Headers |
 |---|---|---|
@@ -128,17 +129,21 @@ npm run build
 
 ### One-Command Self-Hosted Docker Deployment
 
-From the repository root, run:
+The Compose stack now builds PostgreSQL, the auth foundation, and the static console. Configure `.env` first:
 
 ```bash
+cp .env.example .env
+# Set HSC_DB_PASSWORD to a generated secret and HSC_APP_ORIGIN to the HTTPS origin.
 docker compose up -d
 ```
 
-This builds [`console/Dockerfile`](../console/Dockerfile) (`node:20-alpine` build stage → `nginx:1.27-alpine` static runtime with zero Node.js in production) and exposes the console on `http://localhost:8480` (configurable via `HSC_CONSOLE_PORT`):
+The console binds to loopback by default (`HSC_BIND_ADDRESS=127.0.0.1`) for access through a TLS-terminating reverse proxy. The backend and database have no host-published ports. Production startup requires an HTTPS `HSC_APP_ORIGIN`. To enable self-registration, configure SMTP and set `HSC_REGISTRATION_ENABLED=true`; without complete SMTP configuration the backend fails startup rather than silently accepting signups.
 
-- **Connected to an HSC Server Daemon**: Set `HSC_BACKEND_URL=http://hsc-server:8480` so Nginx proxies `/api/v1/*` REST requests and upgrades `/api/v1/sync` persistent Brain Sync WebSocket connections automatically.
-- **Standalone Container (Before `server/` is Deployed)**: When `HSC_BACKEND_URL` is unset, `/api/v1/*` returns structured JSON `503 BACKEND_NOT_CONFIGURED` instead of failing upstream DNS startup. To evaluate the UI with isolated RFC-0001 fixtures inside Docker without rebuilding the image, run `HSC_ENABLE_FIXTURES=true docker compose up -d`.
+- **Current server scope**: Account registration, email verification, login, logout, session lookup, `/health`, and PostgreSQL-backed `/ready`. The console's existing HSCI API contract remains unsupported.
+- **Fixture preview**: To evaluate the UI with isolated RFC-0001 fixtures inside Docker, run `HSC_ENABLE_FIXTURES=true docker compose up -d`. This does not provide persisted knowledge.
 - **Healthcheck**: Built-in `GET /healthz` endpoint monitored by Docker `HEALTHCHECK`.
+
+This deployment is not yet a public product release. Authentication is not integrated into the console, and HSCI CRUD, per-user authorization, WebSocket synchronization, backups, and account recovery remain outstanding.
 
 ### Serving Static Assets Directly from `hsc` Binary or External Proxy
 Alternatively, serve `console/dist/` directly from the `hsc` Go/Rust server binary or reverse proxy (`caddy` / `nginx`) with SPA fallback to `index.html`, forwarding `/api/v1/*` and WebSocket upgrades on `/api/v1/sync` to the HSC server daemon.

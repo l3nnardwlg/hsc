@@ -11,6 +11,7 @@ import { ActivityView } from './views/ActivityView';
 import { AccessView } from './views/AccessView';
 import { SettingsView } from './views/SettingsView';
 import { OnboardingView } from './views/OnboardingView';
+import { AuthGate } from './components/shell/AuthGate';
 
 const defaultQueryClient = new QueryClient({
   defaultOptions: {
@@ -22,9 +23,9 @@ const defaultQueryClient = new QueryClient({
   },
 });
 
-export function AppRoutes() {
+export function AppRoutes({ onLogout }: { onLogout?: () => Promise<void> } = {}) {
   return (
-    <AppShell>
+    <AppShell onLogout={onLogout}>
       <Routes>
         <Route path="/" element={<Navigate to="/houses" replace />} />
         <Route path="/houses" element={<HousesView />} />
@@ -58,8 +59,8 @@ export function App() {
     <QueryClientProvider client={defaultQueryClient}>
       <ThemeProvider>
         <ApiProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppRoutes />
+          <BrowserRouter>
+            <AuthGate>{(onLogout) => <AppRoutes onLogout={onLogout} />}</AuthGate>
           </BrowserRouter>
         </ApiProvider>
       </ThemeProvider>

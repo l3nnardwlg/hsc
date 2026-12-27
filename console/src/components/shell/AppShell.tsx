@@ -25,7 +25,13 @@ import { ConnectClientModal } from './ConnectClientModal';
 
 const GITHUB_REPO_URL = 'https://github.com/l3nnardwlg/hsc';
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  onLogout,
+}: {
+  children: React.ReactNode;
+  onLogout?: () => Promise<void>;
+}) {
   const { api, mode, fixturesPermitted, setMode, wsStreamState, lastSyncTickAt } = useHscApi();
   const { theme, setTheme } = useTheme();
   const location = useLocation();
@@ -33,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const { data: status } = useQuery({
     queryKey: ['instance-status', mode],
@@ -305,6 +312,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Radio className="h-3.5 w-3.5 text-fg-secondary" />
                         Registration Keys &amp; Tokens
                       </Link>
+                      {onLogout && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            setAccountError(null);
+                            void onLogout().catch((cause: unknown) => {
+                              setAccountError(
+                                cause instanceof Error ? cause.message : 'Could not sign out.',
+                              );
+                            });
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-status-error hover:bg-bg-hover"
+                        >
+                          Sign out
+                        </button>
+                      )}
+                      {accountError && (
+                        <p role="alert" className="px-3 py-1.5 text-2xs text-status-error">
+                          {accountError}
+                        </p>
+                      )}
                     </div>
 
                     {fixturesPermitted && (
