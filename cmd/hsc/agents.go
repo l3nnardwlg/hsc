@@ -52,7 +52,7 @@ func (a *app) mcp(ctx context.Context, args []string) error {
 
 func (a *app) agents(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return usagef("usage: hsc agents list | hsc agents connect <claude-code|opencode|generic>")
+		return usagef("usage: hsc agents list | hsc agents connect <claude-code|opencode|cursor|antigravity|generic>")
 	}
 	switch args[0] {
 	case "list":
@@ -97,7 +97,7 @@ func (a *app) agentsList(ctx context.Context, args []string) error {
 // Those files belong to the user and to other programs; a wrong automatic edit is worse than
 // a one-line copy and paste.
 func (a *app) agentsConnect(args []string) error {
-	fs := a.flags("agents connect", "<claude-code|opencode|generic>")
+	fs := a.flags("agents connect", "<claude-code|opencode|cursor|antigravity|generic>")
 	pos, err := parse(fs, args, 1, 1)
 	if err != nil {
 		return err
@@ -120,13 +120,16 @@ func (a *app) agentsConnect(args []string) error {
 	case "opencode":
 		fmt.Fprintf(w, "Add this to opencode.json (project) or ~/.config/opencode/opencode.json (global):\n\n")
 		fmt.Fprintf(w, "    {\n      \"mcp\": {\n        \"hsc\": {\n          \"type\": \"local\",\n          \"command\": [%q, \"mcp\", \"serve\"],\n          \"enabled\": true\n        }\n      }\n    }\n\n", exe)
+	case "cursor", "antigravity":
+		fmt.Fprintf(w, "Add this entry under mcpServers in your %s MCP configuration:\n\n", strings.ToLower(pos[0]))
+		fmt.Fprintf(w, "    {\n      \"mcpServers\": {\n        \"hsc\": {\n          \"command\": %q,\n          \"args\": [\"mcp\", \"serve\"]\n        }\n      }\n    }\n\n", exe)
 	case "generic":
 		fmt.Fprintf(w, "Any MCP host: run this as a stdio server.\n\n    command: %s\n    args:    mcp serve\n\n", quoteIfNeeded(exe))
 	default:
-		return usagef("unknown tool %q (use claude-code, opencode or generic)", pos[0])
+		return usagef("unknown tool %q (use claude-code, opencode, cursor, antigravity, or generic)", pos[0])
 	}
 	printWSLHint(w)
-	fmt.Fprintln(w, "Tools offered to the agent: hsc_search, hsc_browse, hsc_read, hsc_write.")
+	fmt.Fprintln(w, "Tools offered to the agent: hsc_search, hsc_browse, hsc_read, hsc_write, hsc_history, hsc_conflicts.")
 	fmt.Fprintln(w, "Writes are attributed to the agent by name, so you can tell who wrote what in the console.")
 	return nil
 }

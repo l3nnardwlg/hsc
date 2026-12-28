@@ -715,3 +715,16 @@ func TestRmCommand(t *testing.T) {
 		t.Fatal("expected read of deleted chip to fail")
 	}
 }
+
+func TestAgentsConnect_CursorAndAntigravity(t *testing.T) {
+	e := newTestEnv(t)
+	for _, tool := range []string{"cursor", "antigravity"} {
+		a, out, errb := e.connected("")
+		if code := run(t, a, "agents", "connect", tool); code != 0 {
+			t.Fatalf("agents connect %s: exit %d err=%q", tool, code, errb.String())
+		}
+		if !strings.Contains(out.String(), `"mcpServers"`) || !strings.Contains(out.String(), "hsc_history") {
+			t.Fatalf("agents connect %s output unexpected:\n%s", tool, out.String())
+		}
+	}
+}
