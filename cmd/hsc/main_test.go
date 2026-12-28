@@ -653,3 +653,26 @@ func TestMCPServe_RequiresConnectionAndSubcommand(t *testing.T) {
 		t.Fatalf("no subcommand: exit %d", code)
 	}
 }
+
+func TestHistoryAndConflictsCommands(t *testing.T) {
+	e := newTestEnv(t)
+	a, out, errb := e.connected("")
+
+	if code := run(t, a, "conflicts"); code != 0 || !strings.Contains(out.String(), "No open conflicts.") {
+		t.Fatalf("empty conflicts: exit %d out=%q err=%q", code, out.String(), errb.String())
+	}
+
+	if code := run(t, a, "write", "testhaus/Core.v1/LogChip", "--text", "v1", "--summary", "first rev"); code != 0 {
+		t.Fatalf("write v1: exit %d err=%q", code, errb.String())
+	}
+	if code := run(t, a, "write", "testhaus/Core.v1/LogChip", "--text", "v2", "--summary", "second rev"); code != 0 {
+		t.Fatalf("write v2: exit %d err=%q", code, errb.String())
+	}
+
+	if code := run(t, a, "history", "testhaus/Core.v1/LogChip"); code != 0 {
+		t.Fatalf("history: exit %d err=%q", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "first rev") || !strings.Contains(out.String(), "second rev") {
+		t.Fatalf("history output missing summaries:\n%s", out.String())
+	}
+}

@@ -369,3 +369,80 @@ func firstNonEmpty(vals ...string) string {
 	}
 	return ""
 }
+
+func (a *app) history(ctx context.Context, args []string) error {
+	fs := a.flags("history", "<house/stack | house/stack/chip> [-n <limit>]")
+	limit := fs.Int("n", 20, "maximum number of revisions to show")
+	pos, err := parse(fs, args, 1, 1)
+	if err != nil {
+		return err
+	}
+	cfg, c, err := a.session()
+	if err != nil {
+		return err
+	}
+
+	var stackRef client.StackRef
+	var chipAlias string
+	if cr, err := client.ParseChipRef(pos[0]); err == nil {
+		stackRef = client.StackRef{House: cr.House, Stack: cr.Stack}
+		chipAlias = cr.Chip
+	} else if sr, serr := client.ParseStackRef(pos[0]); serr == nil {
+		stackRef = sr
+	} else {
+		return usagef("expected <house/stack> or <house/stack/chip>, got %q", pos[0])
+	}
+
+	revs, err := c.Revisions(ctx, stackRef, chipAlias)
+	if err != nil {
+		return explain(err, cfg)
+	}
+	if len(revs) == 0 {
+		fmt.Fprintln(a.io.out, "No revisions found.")
+		return nil
+	}
+	if *limit > 0 && len(revs) > *limit {
+		revs = revs[:*limit]
+	}
+
+	w := tabwriter.NewWriter(a.io.out, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintln(w, "REVISION\tCHIP\tAUTHOR\tTIME\tSUMMARY")
+	for _, r := range revs {
+		revLabel := r.ID
+		if r.IsConflictVariant {
+			revLabel += " (CONFLICT)"
+		}
+		author := firstNonEmpty(r.Author.DisplayName, r.Author.Handle, "unknown")
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", revLabel, r.ChipAlias, author, r.Timestamp, oneLine(r.Summary, 60))
+	}
+	return nil
+}
+
+func (a *app) conflicts(ctx context.Context, args []string) error {
+	fs := a.flags("conflicts", "")
+	if _, err := parse(fs, args, 0, 0); err != nil {
+		return err
+	}
+	cfg, c, err := a.session()
+	if err != nil {
+		return err
+	}
+	chips, err := c.Conflicts(ctx)
+	if err != nil {
+		return explain(err, cfg)
+	}
+	if len(chips) == 0 {
+		fmt.Fprintln(a.io.out, "No open conflicts.")
+		return nil
+	}
+	w := tabwriter.NewWriter(a.io.out, 0, 0, 2, ' ', 0)
+	defer w.Flush()
+	fmt.Fprintln(w, "ADDRESS\tREVISION\tUPDATED\tAUTHOR")
+	for _, ch := range chips {
+		addr := firstNonEmpty(ch.CanonicalAddress, fmt.Sprintf("%s/%s/%s", ch.HouseAlias, ch.StackAlias, ch.Alias))
+		author := firstNonEmpty(ch.Author.DisplayName, ch.Author.Handle, "unknown")
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", addr, ch.CurrentRevisionID, ch.UpdatedAt, author)
+	}
+	return nil
+}
