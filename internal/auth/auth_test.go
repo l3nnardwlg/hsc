@@ -1,0 +1,156 @@
+package auth
+
+import (
+	"testing"
+
+	"github.com/l3nnardwlg/hsc/internal/acl"
+	"github.com/l3nnardwlg/hsc/internal/metrics"
+	"github.com/l3nnardwlg/hsc/internal/storage"
+)
+
+func newTestAuthService(t *testing.T) *Service {
+	t.Helper()
+	store, err := storage.Open(storage.Options{DatabasePath: ":memory:"})
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	eval := acl.NewEvaluator(store.DB())
+	return NewService(store, eval, metrics.New(), 24)
+}
+
+func TestPasswordHashingAndVerification(t *testing.T) {
+	hash, err := HashPassword("Sup3rS3cret!")
+	if err != nil {
+		t.Fatalf("HashPassword: %v", err)
+	}
+	if !VerifyPassword("Sup3rS3cret!", hash) {
+		t.Fatal("VerifyPassword failed for valid password")
+	}
+	if VerifyPassword("wrong-pass", hash) {
+		t.Fatal("VerifyPassword succeeded for wrong password")
+	}
+	if VerifyPassword("Sup3rS3cret!", "malformed-hash") {
+		t.Fatal("VerifyPassword should reject malformed hash")
+	}
+}
+
+func TestOnboardingLoginLogoutAndSessionAuth(t *testing.T) {
+	svc := newTestAuthService(t)
+	if !svc.OnboardingRequired() {
+		t.Fatal("expected OnboardingRequired=true on fresh DB")
+	}
+
+	sesTok, owner, err := svc.CompleteOnboarding(OnboardingPayload{
+		InstanceName:  "hsc-test",
+		AdminHandle:   "lennard",
+		AdminEmail:    "lennard@agf.local",
+		AdminPassword: "Password123!",
+	}, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("CompleteOnboarding: %v", err)
+	}
+	if owner.Role != "owner" || owner.Handle != "lennard" {
+		t.Fatalf("unexpected owner: %+v", owner)
+	}
+	if svc.OnboardingRequired() {
+		t.Fatal("expected OnboardingRequired=false after onboarding")
+	}
+
+	// Second onboarding must fail.
+	if _, _, err := svc.CompleteOnboarding(OnboardingPayload{
+		AdminHandle:   "other",
+		AdminPassword: "Password123!",
+	}, "127.0.0.1", "test"); err == nil {
+		t.Fatal("expected error on duplicate onboarding")
+	}
+
+	// Session token authenticates properly.
+	p := svc.AuthenticateToken(sesTok)
+	if !p.Authenticated || p.Handle != "lennard" || p.Role != "owner" {
+		t.Fatalf("unexpected principal: %+v", p)
+	}
+
+	// Logout invalidates session token.
+	svc.Logout(sesTok)
+	if p := svc.AuthenticateToken(sesTok); p.Authenticated {
+		t.Fatal("expected revoked session token to fail auth")
+	}
+
+	// Login with email and valid password works; wrong password fails.
+	if _, _, err := svc.Login("lennard@agf.local", "wrong", "127.0.0.1", "test"); err == nil {
+		t.Fatal("expected wrong password error")
+	}
+	tok2, u2, err := svc.Login("lennard@agf.local", "Password123!", "127.0.0.1", "test")
+	if err != nil || tok2 == "" || u2.Handle != "lennard" {
+		t.Fatalf("Login failed: tok=%q user=%+v err=%v", tok2, u2, err)
+	}
+}
+
+func TestAPITokensAndRegistrationKeysLifecycle(t *testing.T) {
+	svc := newTestAuthService(t)
+	_, _, err := svc.CompleteOnboarding(OnboardingPayload{
+		AdminHandle:   "admin",
+		AdminPassword: "Password123!",
+	}, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("onboarding: %v", err)
+	}
+
+	// Scoped API token creation, auth, and revocation.
+	view, rawTok, err := svc.CreateAPIToken("ci-bot", "admin", []storage.ScopePermission{
+		{Scope: "/H{zeitgeist}/*", Access: "read-write"},
+	}, 7)
+	if err != nil {
+		t.Fatalf("CreateAPIToken: %v", err)
+	}
+	p := svc.AuthenticateToken(rawTok)
+	if !p.Authenticated || p.Kind != "token" || len(p.ScopeCeilings) != 1 {
+		t.Fatalf("unexpected token principal: %+v", p)
+	}
+	if err := svc.RevokeAPIToken(view.ID); err != nil {
+		t.Fatalf("RevokeAPIToken: %v", err)
+	}
+	if p := svc.AuthenticateToken(rawTok); p.Authenticated {
+		t.Fatal("expected revoked API token to fail authentication")
+	}
+
+	// Registration key creation, client pairing, and revocation.
+	rkView, rawKey, err := svc.CreateRegistrationKey("dev-laptop", false, false, 7, []string{"/H{*}/*:read-write"})
+	if err != nil {
+		t.Fatalf("CreateRegistrationKey: %v", err)
+	}
+	cl, clientTok, err := svc.RegisterClient(ClientRegistrationInput{
+		Name:            "workstation-1",
+		OS:              "windows",
+		Arch:            "amd64",
+		RegistrationKey: rawKey,
+	}, acl.Principal{})
+	if err != nil {
+		t.Fatalf("RegisterClient: %v", err)
+	}
+	if cl.Name != "workstation-1" || clientTok == "" {
+		t.Fatalf("unexpected client registration: %+v", cl)
+	}
+	if cp := svc.AuthenticateToken(clientTok); !cp.Authenticated || cp.ClientID != cl.ID {
+		t.Fatalf("expected client token to authenticate, got %+v", cp)
+	}
+	if err := svc.RevokeRegistrationKey(rkView.ID); err != nil {
+		t.Fatalf("RevokeRegistrationKey: %v", err)
+	}
+
+	// Audit log captures recorded events.
+	logs := svc.ListAuditLogs(20)
+	if len(logs) == 0 {
+		t.Fatal("expected non-empty audit log")
+	}
+}
+
+func TestClientIPFromAddr(t *testing.T) {
+	if got := ClientIPFromAddr("192.168.1.10:54321"); got != "192.168.1.10" {
+		t.Errorf("got %q, want 192.168.1.10", got)
+	}
+	if got := ClientIPFromAddr("10.0.0.5"); got != "10.0.0.5" {
+		t.Errorf("got %q, want 10.0.0.5", got)
+	}
+}
