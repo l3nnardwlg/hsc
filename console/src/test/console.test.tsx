@@ -600,4 +600,22 @@ describe('HSC Web Console (live API only)', () => {
       await screen.findByText('Chip "Coreauth System" does not exist yet'),
     ).toBeInTheDocument();
   });
+
+  it('opens keyboard shortcuts reference modal when pressing ?', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses': [],
+      '/clients': [],
+      '/agents/sessions': [],
+      '/conflicts': [],
+      '/activity': { items: [], total: 0, nextCursor: null },
+    });
+
+    renderAtRoute('/overview');
+    await screen.findAllByText('test-instance');
+
+    fireEvent.keyDown(window, { key: '?' });
+    expect(await screen.findByText('Keyboard shortcuts')).toBeInTheDocument();
+    expect(screen.getByText(/Toggle this keyboard shortcuts reference/i)).toBeInTheDocument();
+  });
 });

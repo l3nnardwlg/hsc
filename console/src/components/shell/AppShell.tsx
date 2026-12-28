@@ -33,6 +33,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Segmented } from '../ui/Layout';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { ConnectClientModal } from './ConnectClientModal';
+import { ShortcutsModal } from './ShortcutsModal';
 
 const GITHUB_REPO_URL = 'https://github.com/l3nnardwlg/hsc';
 
@@ -132,6 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [connectContext, setConnectContext] = useState<{ house?: string; stack?: string }>({});
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
@@ -179,10 +181,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !target?.isContentEditable) {
+          e.preventDefault();
+          setShortcutsOpen((prev) => !prev);
+          return;
+        }
       }
       if (e.key === 'Escape') {
         setNavOpen(false);
         setUserMenuOpen(false);
+        setShortcutsOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -609,6 +622,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
         <ConnectClientModal
           open={connectOpen}
           onClose={() => setConnectOpen(false)}
