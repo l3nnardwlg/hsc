@@ -24,6 +24,7 @@ export default {
           elevated: 'var(--hsc-surface-elevated)',
           hover: 'var(--hsc-surface-hover)',
           active: 'var(--hsc-surface-active)',
+          backdrop: 'var(--hsc-backdrop)',
         },
         fg: {
           DEFAULT: 'var(--hsc-fg)',
@@ -40,6 +41,7 @@ export default {
           DEFAULT: 'var(--hsc-accent)',
           hover: 'var(--hsc-accent-hover)',
           subtle: 'var(--hsc-accent-subtle)',
+          border: 'var(--hsc-accent-border)',
           fg: 'var(--hsc-accent-fg)',
           solid: 'var(--hsc-accent-solid)',
           'solid-hover': 'var(--hsc-accent-solid-hover)',

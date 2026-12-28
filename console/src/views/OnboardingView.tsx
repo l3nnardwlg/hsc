@@ -65,9 +65,7 @@ export function OnboardingView() {
       // shell's first-run gate sees onboardingRequired=false before we leave this page.
       queryClient.setQueryData(['instance-status'], status);
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'instance-status' });
-      navigate(
-        `/houses/${encodeURIComponent(houseCheck.normalized)}/stacks/${encodeURIComponent(stackCheck.normalized)}`,
-      );
+      navigate('/overview');
     },
     onError: (err) => {
       setSubmitError(err instanceof Error ? err.message : 'Onboarding request failed.');
@@ -156,7 +154,7 @@ export function OnboardingView() {
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-fg">Configure Instance Name</h2>
+              <h1 className="text-base font-semibold text-fg">Configure Instance Name</h1>
               <p className="mt-0.5 text-fg-secondary">
                 Identify this HSC server in the web console header and connected CLI profiles.
               </p>
@@ -168,6 +166,7 @@ export function OnboardingView() {
               <input
                 id="ob-instance"
                 type="text"
+                autoFocus
                 value={instanceName}
                 onChange={(e) => setInstanceName(e.target.value)}
                 placeholder="hsc.internal.lan"
@@ -183,7 +182,7 @@ export function OnboardingView() {
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-fg">Administrator Identity</h2>
+              <h1 className="text-base font-semibold text-fg">Administrator Identity</h1>
               <p className="mt-0.5 text-fg-secondary">
                 Configure the primary owner identity attributed to initial HSCI revisions and ACLs.
               </p>
@@ -263,7 +262,7 @@ export function OnboardingView() {
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-fg">Create the First House</h2>
+              <h1 className="text-base font-semibold text-fg">Create the First House</h1>
               <p className="mt-0.5 text-fg-secondary">
                 Houses correspond to top-level projects or engineering domains.
               </p>
@@ -275,6 +274,7 @@ export function OnboardingView() {
               <input
                 id="ob-house"
                 type="text"
+                autoFocus
                 value={firstHouseAlias}
                 onChange={(e) => setFirstHouseAlias(e.target.value)}
                 className={`${inputBase} w-full font-mono`}
@@ -316,7 +316,7 @@ export function OnboardingView() {
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-fg">Connect Your First Client</h2>
+              <h1 className="text-base font-semibold text-fg">Connect Your First Client</h1>
               <p className="mt-0.5 text-fg-secondary">
                 Run the HSC CLI on your workstation or agent host to pair directly with{' '}
                 <code className="font-mono text-fg">{serverOrigin}</code>.
@@ -345,7 +345,7 @@ export function OnboardingView() {
         {step === 5 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-fg">Ready to Open the Console</h2>
+              <h1 className="text-base font-semibold text-fg">Ready to Open the Console</h1>
               <p className="mt-0.5 text-fg-secondary">
                 Review your initial HSC instance configuration before finalizing setup.
               </p>

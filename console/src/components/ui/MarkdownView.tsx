@@ -17,17 +17,17 @@ export function MarkdownView({ content }: { content: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h1 className="text-base font-semibold tracking-tight text-fg border-b border-border pb-1.5">
+            <h2 className="text-base font-semibold tracking-tight text-fg border-b border-border pb-1.5">
               {children}
-            </h1>
+            </h2>
           ),
           h2: ({ children }) => (
-            <h2 className="text-sm font-semibold tracking-tight text-fg pt-2">{children}</h2>
+            <h3 className="text-sm font-semibold tracking-tight text-fg pt-2">{children}</h3>
           ),
           h3: ({ children }) => (
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-secondary pt-1">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-fg-secondary pt-1">
               {children}
-            </h3>
+            </h4>
           ),
           p: ({ children }) => <p className="text-sm text-fg leading-6">{children}</p>,
           ul: ({ children }) => (

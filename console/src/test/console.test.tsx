@@ -174,10 +174,103 @@ describe('HSC Web Console (live API only)', () => {
     expect(await screen.findByText('Welcome to AGF HSC')).toBeInTheDocument();
   });
 
-  it('moves a signed-in user off /login and /onboarding', async () => {
+  it('moves a signed-in user off /login and /onboarding to /overview', async () => {
     stubApi({ '/instance/status': instanceStatus, '/houses': [] });
     renderAtRoute('/login');
-    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+    expect(await screen.findByText('Instance Readiness Checklist')).toBeInTheDocument();
+    expect(lastLocation()).toBe('/overview');
+  });
+
+  it('renders real Overview metrics, unresolved conflicts, and activity without fabricated numbers', async () => {
+    stubApi({
+      '/instance/status': {
+        ...instanceStatus,
+        counts: {
+          houses: 1,
+          connectedClients: 1,
+          totalClients: 2,
+          activeAgents: 1,
+          openConflicts: 1,
+        },
+      },
+      '/houses': [
+        {
+          alias: 'zeitgeist',
+          description: 'Core architecture',
+          rfcAliasCompliant: true,
+          stackCount: 2,
+          chipCount: 4,
+          openConflictsCount: 1,
+          connectedAgentsCount: 1,
+          activeClientsCount: 1,
+          defaultStack: 'Auth.v1',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-02T00:00:00Z',
+          updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+        },
+      ],
+      '/conflicts': [
+        {
+          houseAlias: 'zeitgeist',
+          stackAlias: 'Auth.v1',
+          alias: 'Token Policy',
+          canonicalAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}/I',
+          cliReference: 'zeitgeist/Auth.v1/"Token Policy"',
+          indexContent: '# Policy',
+          contentType: 'markdown',
+          currentRevisionId: 'rev_001',
+          parentRevisionId: null,
+          author: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+          approvalState: 'human-approved',
+          tags: [],
+          relatedAddresses: [],
+          conflictStatus: 'conflicted',
+          conflictVariants: [
+            {
+              id: 'var_1',
+              clientHash: 'a1b2c3',
+              clientName: 'win-dev',
+              variantAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}{a1b2c3}/I',
+              baseRevisionId: 'rev_000',
+              revisionId: 'rev_002',
+              indexContent: '# Policy v2',
+              author: { id: 'a1', handle: 'claude', displayName: 'Claude', kind: 'agent' },
+              detectedAt: '2026-01-02T00:00:00Z',
+              summary: 'Update token TTL',
+            },
+          ],
+          sizeBytes: 64,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-02T00:00:00Z',
+          permissions: {
+            canRead: true,
+            canWrite: true,
+            canApprove: true,
+            canResolveConflict: true,
+          },
+        },
+      ],
+      '/activity': {
+        items: [
+          {
+            id: 'ev_1',
+            type: 'conflict.detected',
+            timestamp: '2026-01-02T00:00:00Z',
+            actor: { id: 'a1', handle: 'claude', displayName: 'Claude', kind: 'agent' },
+            hsciAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Token Policy"}/I',
+            summary: 'Preserved concurrent conflict variant {a1b2c3}',
+          },
+        ],
+        total: 1,
+        nextCursor: null,
+      },
+    });
+    renderAtRoute('/overview');
+    expect(await screen.findByText('1 House')).toBeInTheDocument();
+    expect(screen.getByText('2 Stacks · 4 Chips')).toBeInTheDocument();
+    expect(screen.getByText('1 / 2')).toBeInTheDocument();
+    expect(screen.getByText('Token Policy')).toBeInTheDocument();
+    expect(screen.getByText('Preserved concurrent conflict variant {a1b2c3}')).toBeInTheDocument();
   });
 
   it('keeps the device code through sign-in by carrying it in ?next=', async () => {
@@ -200,7 +293,8 @@ describe('HSC Web Console (live API only)', () => {
   it('ignores ?next= values that leave the app', async () => {
     stubApi({ '/instance/status': instanceStatus, '/houses': [] });
     renderAtRoute('/login?next=%2F%2Fevil.example.com');
-    expect(await screen.findByText('No Houses initialized on this instance')).toBeInTheDocument();
+    expect(await screen.findByText('Instance Readiness Checklist')).toBeInTheDocument();
+    expect(lastLocation()).toBe('/overview');
   });
 
   it('shows who is asking and approves the device', async () => {
@@ -275,5 +369,235 @@ describe('HSC Web Console (live API only)', () => {
       target: { value: 'correct-horse' },
     });
     expect(next()).toBeEnabled();
+  });
+
+  it('switches Houses between Table and Cards views', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses': [
+        {
+          alias: 'zeitgeist',
+          description: 'Authentication and identity house',
+          rfcAliasCompliant: true,
+          stackCount: 2,
+          chipCount: 5,
+          openConflictsCount: 0,
+          connectedAgentsCount: 3,
+          activeClientsCount: 1,
+          defaultStack: 'Auth.v1',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+        },
+      ],
+    });
+    renderAtRoute('/houses');
+    expect(await screen.findByText('zeitgeist')).toBeInTheDocument();
+
+    const cardsBtn = screen.getByRole('button', { name: /cards/i });
+    fireEvent.click(cardsBtn);
+    expect(cardsBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('S{Auth.v1}')).toBeInTheDocument();
+  });
+
+  it('renders bidirectional Chip relationships (outgoing References and incoming Referenced by)', async () => {
+    const chipA = {
+      houseAlias: 'zeitgeist',
+      stackAlias: 'Auth.v1',
+      alias: 'Coreauth System',
+      canonicalAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Coreauth System"}/I',
+      cliReference: 'zeitgeist/Auth.v1/"Coreauth System"',
+      indexContent: '# Coreauth\nToken verification details.',
+      contentType: 'markdown',
+      currentRevisionId: 'rev_101',
+      parentRevisionId: null,
+      author: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+      approvalState: 'human-approved',
+      tags: ['auth', 'core'],
+      relatedAddresses: ['/H{zeitgeist}/S{Auth.v1}/C{RateLimits}/I'],
+      conflictStatus: 'clean',
+      conflictVariants: [],
+      sizeBytes: 128,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      permissions: { canRead: true, canWrite: true, canApprove: true, canResolveConflict: true },
+    };
+    const chipB = {
+      ...chipA,
+      alias: 'Session Gateway',
+      canonicalAddress: '/H{zeitgeist}/S{Auth.v1}/C{"Session Gateway"}/I',
+      cliReference: 'zeitgeist/Auth.v1/"Session Gateway"',
+      relatedAddresses: ['/H{zeitgeist}/S{Auth.v1}/C{"Coreauth System"}/I'],
+    };
+
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses/zeitgeist/stacks/Auth.v1/chips': [chipA, chipB],
+      '/houses/zeitgeist/stacks': [
+        {
+          houseAlias: 'zeitgeist',
+          alias: 'Auth.v1',
+          description: 'v1 auth stack',
+          parentStackAlias: 'Core.v1',
+          chipCount: 2,
+          openConflictsCount: 0,
+          subscribedClientsCount: 1,
+          activeAgentsCount: 2,
+          headRevisionId: 'rev_101',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      '/houses/zeitgeist': {
+        alias: 'zeitgeist',
+        description: 'Auth house',
+        rfcAliasCompliant: true,
+        stackCount: 1,
+        chipCount: 2,
+        openConflictsCount: 0,
+        connectedAgentsCount: 2,
+        activeClientsCount: 1,
+        defaultStack: 'Auth.v1',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+      },
+      '/houses': [],
+    });
+
+    renderAtRoute('/houses/zeitgeist/stacks/Auth.v1/chips/Coreauth%20System');
+    expect(await screen.findByText('branched from S{Core.v1}')).toBeInTheDocument();
+    expect(screen.getByText('Skip to main content')).toBeInTheDocument();
+    expect(screen.getByText('zeitgeist/Auth.v1/RateLimits')).toBeInTheDocument();
+    expect(screen.getByText('Referenced by:')).toBeInTheDocument();
+    expect(screen.getAllByText('Session Gateway').length).toBeGreaterThan(0);
+
+    // Filtering by #tag prefix matches tag 'core' without #
+    fireEvent.change(screen.getByLabelText('Filter Chips in Stack'), {
+      target: { value: '#core' },
+    });
+    expect(screen.getAllByText('Coreauth System').length).toBeGreaterThan(0);
+  });
+
+  it('opens Client Detail Drawer and displays attached AI agent sessions', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/clients': [
+        {
+          id: 'cl_1',
+          clientHash: 'f00baa',
+          name: 'win-workstation',
+          kind: 'desktop',
+          os: 'Windows',
+          arch: 'amd64',
+          clientVersion: '0.2.0',
+          identity: 'tester',
+          endpointAddress: '100.64.0.12',
+          connectionState: 'connected',
+          syncState: 'synced',
+          activeContext: { houseAlias: 'zeitgeist', stackAlias: 'Auth.v1' },
+          queuedOfflineChanges: 0,
+          lastSyncLatencyMs: 8,
+          lastSyncedRevisionId: 'rev_101',
+          lastSeenAt: '2026-12-13T19:00:00Z',
+          registeredAt: '2026-12-13T18:00:00Z',
+          keyExpiresAt: null,
+          connectedAgentsCount: 1,
+          assignedPermissions: [],
+        },
+      ],
+      '/agents/sessions': [
+        {
+          id: 'ag_1',
+          agentName: 'claude-code-win',
+          runtimeRole: 'architect',
+          provider: 'Anthropic',
+          model: 'claude-sonnet',
+          parentClientId: 'cl_1',
+          parentClientName: 'win-workstation',
+          parentClientHash: 'f00baa',
+          currentHouse: 'zeitgeist',
+          currentStack: 'Auth.v1',
+          connectionState: 'active',
+          lastActivityAt: '2026-12-13T19:00:00Z',
+          startedAt: '2026-12-13T18:30:00Z',
+          readsDelivered: 12,
+          writesCommitted: 3,
+          conflictsTriggered: 0,
+          lastAccessedAddress: '/H{zeitgeist}/S{Auth.v1}/C{decision}/I',
+          subscriptions: ['/H{zeitgeist}/S{Auth.v1}'],
+          lastSyncedRevisionId: 'rev_101',
+          revisionLag: 0,
+          permissionMode: 'direct-write',
+          assignedScopes: [],
+        },
+      ],
+    });
+
+    renderAtRoute('/clients?client=cl_1');
+    expect(await screen.findByText('Attached AI Agent Sessions (1)')).toBeInTheDocument();
+    expect(screen.getByText('claude-code-win')).toBeInTheDocument();
+    expect(screen.getByText('Permanent (device grant)')).toBeInTheDocument();
+  });
+
+  it('shows contextual empty onboarding on Clients and Agents when none are enrolled', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/clients': [],
+      '/agents/sessions': [],
+    });
+
+    const first = renderAtRoute('/clients');
+    expect(await screen.findByText('No HSC clients registered yet')).toBeInTheDocument();
+    first.unmount();
+
+    renderAtRoute('/agents');
+    expect(await screen.findByText('No AI agent sessions registered yet')).toBeInTheDocument();
+  });
+
+  it('gracefully normalizes Go nil-slice null JSON arrays on empty Stacks and Fleet endpoints', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses': null,
+      '/houses/zeitgeist': {
+        alias: 'zeitgeist',
+        description: 'Auth house',
+        rfcAliasCompliant: true,
+        stackCount: 1,
+        chipCount: 0,
+        openConflictsCount: 0,
+        connectedAgentsCount: 0,
+        activeClientsCount: 0,
+        defaultStack: 'Auth.v1',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        updatedBy: { id: 'u1', handle: 'tester', displayName: 'Test User', kind: 'human' },
+      },
+      '/houses/zeitgeist/stacks': [
+        {
+          houseAlias: 'zeitgeist',
+          alias: 'Auth.v1',
+          description: 'Empty initial stack',
+          parentStackAlias: null,
+          chipCount: 0,
+          openConflictsCount: 0,
+          subscribedClientsCount: 0,
+          activeAgentsCount: 0,
+          headRevisionId: '',
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      '/houses/zeitgeist/stacks/Auth.v1/chips': null,
+    });
+
+    const first = renderAtRoute('/houses/zeitgeist/stacks/Auth.v1');
+    expect(await screen.findByText('No Chips in Stack Auth.v1')).toBeInTheDocument();
+    first.unmount();
+
+    renderAtRoute('/houses/zeitgeist/stacks/Auth.v1/chips/Coreauth%20System');
+    expect(
+      await screen.findByText('Chip "Coreauth System" does not exist yet'),
+    ).toBeInTheDocument();
   });
 });

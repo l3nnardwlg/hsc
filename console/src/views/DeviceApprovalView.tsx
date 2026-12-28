@@ -203,6 +203,12 @@ export function DeviceApprovalView() {
             </div>
           )}
         </div>
+
+        <p className="text-center text-2xs text-fg-secondary">
+          <Link to="/overview" className="text-accent hover:underline">
+            ← Back to HSC Console
+          </Link>
+        </p>
       </div>
     </div>
   );
