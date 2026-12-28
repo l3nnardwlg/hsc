@@ -255,6 +255,13 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
+  updateHouseDescription(houseAlias: string, description: string): Promise<House> {
+    return this.request<House>(`/houses/${encodeURIComponent(houseAlias)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ description }),
+    });
+  }
+
   async listStacks(houseAlias: string): Promise<Stack[]> {
     const res = await this.request<Stack[] | null>(
       `/houses/${encodeURIComponent(houseAlias)}/stacks`,
@@ -306,6 +313,19 @@ export class HttpHscApiClient implements HscApiClient {
       },
     );
     return normalizeChip(chip);
+  }
+
+  async deleteChip(
+    houseAlias: string,
+    stackAlias: string,
+    chipAlias: string,
+    summary?: string,
+  ): Promise<void> {
+    const query = summary ? `?summary=${encodeURIComponent(summary)}` : '';
+    await this.request<void>(
+      `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(stackAlias)}/chips/${encodeURIComponent(chipAlias)}${query}`,
+      { method: 'DELETE' },
+    );
   }
 
   async resolveChipConflict(input: ResolveConflictInput): Promise<Chip> {

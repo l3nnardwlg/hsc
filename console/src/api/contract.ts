@@ -175,6 +175,7 @@ export interface HscApiClient {
   listHouses(): Promise<House[]>;
   getHouse(houseAlias: string): Promise<House>;
   createHouse(input: CreateHouseInput): Promise<House>;
+  updateHouseDescription(houseAlias: string, description: string): Promise<House>;
 
   listStacks(houseAlias: string): Promise<Stack[]>;
   createStack(input: CreateStackInput): Promise<Stack>;
@@ -183,6 +184,7 @@ export interface HscApiClient {
   getChip(houseAlias: string, stackAlias: string, chipAlias: string): Promise<Chip>;
   createChip(input: CreateChipInput): Promise<Chip>;
   updateChipIndex(input: UpdateChipIndexInput): Promise<Chip>;
+  deleteChip(houseAlias: string, stackAlias: string, chipAlias: string, summary?: string): Promise<void>;
   resolveChipConflict(input: ResolveConflictInput): Promise<Chip>;
   listOpenConflicts(houseAlias?: string): Promise<Chip[]>;
 
