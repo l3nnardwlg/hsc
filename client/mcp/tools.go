@@ -109,6 +109,22 @@ func (b *Bridge) tools() []Tool {
 			}),
 			Handler: b.write,
 		},
+		{
+			Name:        "hsc_history",
+			Description: "Inspect recent revision history for a chip (house/stack/chip) or stack (house/stack) to understand why decisions changed.",
+			ReadOnly:    true,
+			Schema: object([]string{"address"}, map[string]any{
+				"address": str("Chip address (house/stack/chip) or stack address (house/stack)"),
+			}),
+			Handler: b.history,
+		},
+		{
+			Name:        "hsc_conflicts",
+			Description: "List all chips that currently have unresolved conflict variants.",
+			ReadOnly:    true,
+			Schema:      object(nil, map[string]any{}),
+			Handler:     b.conflicts,
+		},
 	}
 }
 
@@ -318,6 +334,68 @@ func orVariant(s string) string {
 		return "a conflict variant"
 	}
 	return s
+}
+
+func (b *Bridge) history(ctx context.Context, raw json.RawMessage) (Result, error) {
+	var a struct {
+		Address string `json:"address"`
+	}
+	if err := Decode(raw, &a); err != nil {
+		return Result{}, err
+	}
+	var stackRef client.StackRef
+	var chipAlias string
+	if cr, err := client.ParseChipRef(a.Address); err == nil {
+		stackRef = client.StackRef{House: cr.House, Stack: cr.Stack}
+		chipAlias = cr.Chip
+	} else if sr, serr := client.ParseStackRef(a.Address); serr == nil {
+		stackRef = sr
+	} else {
+		return Errorf("address must be house/stack or house/stack/chip, got %q", a.Address), nil
+	}
+
+	revs, err := b.Client.Revisions(ctx, stackRef, chipAlias)
+	if err != nil {
+		return Errorf("could not load history for %s: %v", a.Address, err), nil
+	}
+	if len(revs) == 0 {
+		return Result{Text: "No revisions found."}, nil
+	}
+	if len(revs) > 20 {
+		revs = revs[:20]
+	}
+	var sb strings.Builder
+	for _, r := range revs {
+		tag := ""
+		if r.IsConflictVariant {
+			tag = " [CONFLICT]"
+		}
+		author := r.Author.DisplayName
+		if author == "" {
+			author = r.Author.Handle
+		}
+		fmt.Fprintf(&sb, "%s%s  %s  %s  %s  %s\n", r.ID, tag, r.ChipAlias, author, r.Timestamp, snippet(r.Summary, 80))
+	}
+	return Result{Text: sb.String()}, nil
+}
+
+func (b *Bridge) conflicts(ctx context.Context, _ json.RawMessage) (Result, error) {
+	chips, err := b.Client.Conflicts(ctx)
+	if err != nil {
+		return Errorf("could not load conflicts: %v", err), nil
+	}
+	if len(chips) == 0 {
+		return Result{Text: "No open conflicts."}, nil
+	}
+	var sb strings.Builder
+	for _, ch := range chips {
+		addr := ch.CanonicalAddress
+		if addr == "" {
+			addr = fmt.Sprintf("%s/%s/%s", ch.HouseAlias, ch.StackAlias, ch.Alias)
+		}
+		fmt.Fprintf(&sb, "%s  rev=%s  updated=%s\n", addr, ch.CurrentRevisionID, ch.UpdatedAt)
+	}
+	return Result{Text: sb.String()}, nil
 }
 
 func (b *Bridge) remember(ctx context.Context, ch client.Chip) {

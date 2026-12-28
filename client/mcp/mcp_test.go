@@ -490,3 +490,24 @@ func TestTools_PanickingHandlerDoesNotKillTheBridge(t *testing.T) {
 		t.Fatal("bridge must survive a panicking tool")
 	}
 }
+
+func TestTools_HistoryAndConflicts(t *testing.T) {
+	e := newEnv(t)
+	h := bridgeFor(t, e.client(t, "a"), false)
+	h.initialize("claude-code")
+
+	text, isErr := h.tool("hsc_conflicts", map[string]any{})
+	if isErr || !strings.Contains(text, "No open conflicts.") {
+		t.Fatalf("empty conflicts = %q (err=%v)", text, isErr)
+	}
+
+	h.tool("hsc_write", map[string]any{
+		"address": "testhaus/Core.v1/Arch",
+		"content": "initial arch",
+		"summary": "arch v1",
+	})
+	hist, isErr := h.tool("hsc_history", map[string]any{"address": "testhaus/Core.v1/Arch"})
+	if isErr || !strings.Contains(hist, "arch v1") || !strings.Contains(hist, "claude-code") {
+		t.Fatalf("hsc_history = %q (err=%v)", hist, isErr)
+	}
+}
