@@ -406,3 +406,37 @@ func TestPermissionIsolation_UnauthenticatedRejected(t *testing.T) {
 		t.Errorf("expected 401/403 for unauthenticated request, got %d", resp.StatusCode)
 	}
 }
+
+func TestSecurityHeadersAndRequestID(t *testing.T) {
+	_, ts := newTestServer(t)
+
+	resp, err := http.Get(ts.URL + "/healthz")
+	if err != nil {
+		t.Fatalf("GET /healthz: %v", err)
+	}
+	resp.Body.Close()
+
+	if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := resp.Header.Get("X-Frame-Options"); got != "DENY" {
+		t.Errorf("X-Frame-Options = %q, want DENY", got)
+	}
+	if got := resp.Header.Get("Permissions-Policy"); got == "" {
+		t.Errorf("expected Permissions-Policy header")
+	}
+	if got := resp.Header.Get("X-Request-Id"); got == "" {
+		t.Errorf("expected generated X-Request-Id header")
+	}
+
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/healthz", nil)
+	req.Header.Set("X-Request-Id", "trace-custom-123")
+	resp2, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET /healthz with custom request id: %v", err)
+	}
+	resp2.Body.Close()
+	if got := resp2.Header.Get("X-Request-Id"); got != "trace-custom-123" {
+		t.Errorf("X-Request-Id = %q, want trace-custom-123", got)
+	}
+}

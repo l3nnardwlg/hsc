@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -234,13 +236,25 @@ func (l *ipRateLimiter) allow(ip string) bool {
 	return true
 }
 
+func newRequestID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return "req-" + hex.EncodeToString(b[:])
+}
+
 func withMiddleware(next http.Handler, m *metrics.Registry, limiter *ipRateLimiter, logger *slog.Logger, corsOrigins []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m.IncHTTPRequests()
 
+		reqID := strings.TrimSpace(r.Header.Get("X-Request-Id"))
+		if reqID == "" || len(reqID) > 128 {
+			reqID = newRequestID()
+		}
+		w.Header().Set("X-Request-Id", reqID)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 
 		origin := r.Header.Get("Origin")
 		if origin != "" && len(corsOrigins) > 0 {
@@ -274,7 +288,7 @@ func withMiddleware(next http.Handler, m *metrics.Registry, limiter *ipRateLimit
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		if r.URL.Path != "/healthz" && r.URL.Path != "/readyz" {
-			logger.Debug("http request", "method", r.Method, "path", r.URL.Path, "durationMs", time.Since(start).Milliseconds())
+			logger.Debug("http request", "requestId", reqID, "method", r.Method, "path", r.URL.Path, "durationMs", time.Since(start).Milliseconds())
 		}
 	})
 }
