@@ -1,8 +1,10 @@
 import type {
   AccessOverview,
+  AccessUser,
   ActivityEvent,
   ActivityEventType,
   AgentSession,
+  ApiToken,
   ApprovalState,
   Chip,
   HscClient,
@@ -11,7 +13,9 @@ import type {
   InstanceStatus,
   OnboardingSetupPayload,
   RegistrationKey,
+  ResourcePermissionRule,
   Revision,
+  ScopePermission,
   SearchResultItem,
   Stack,
 } from '../domain/types';
@@ -105,17 +109,63 @@ export interface CreateRegistrationKeyInput {
   preAuthorizedScopes: string[];
 }
 
+export interface CreateUserInput {
+  displayName: string;
+  handle: string;
+  email: string;
+  password: string;
+  role: 'owner' | 'admin' | 'member' | 'auditor';
+  groups: string[];
+}
+
+export interface CreateApiTokenInput {
+  name: string;
+  scopes: ScopePermission[];
+  expiresInDays: number;
+}
+
+export interface CreatePermissionRuleInput {
+  targetType: 'house' | 'stack';
+  houseAlias: string;
+  stackAlias?: string;
+  subjectType: 'user' | 'group' | 'service-account' | 'agent-role';
+  subjectName: string;
+  access: 'read' | 'write-proposal' | 'read-write' | 'admin';
+}
+
 export type SyncStreamListener = (event: {
-  type: 'sync.tick' | 'activity.event' | 'connection.state';
+  type:
+    | 'sync.tick'
+    | 'sync.delta'
+    | 'sync.initial'
+    | 'conflict.detected'
+    | 'activity.event'
+    | 'connection.state'
+    | 'handshake.ack'
+    | 'agent.registered';
   timestamp: string;
   event?: ActivityEvent;
   wsState?: 'connected' | 'reconnecting' | 'disconnected';
 }) => void;
 
-export interface HscApiClient {
-  readonly mode: 'live' | 'dev-fixtures';
+/** A client waiting for approval via `hsc connect` (device authorization grant). */
+export interface DeviceRequest {
+  userCode: string;
+  clientName: string;
+  os: string;
+  arch: string;
+  clientVersion: string;
+  requestedFrom: string;
+  status: 'pending' | 'approved' | 'denied' | 'consumed';
+  expiresAt: string;
+}
 
+export interface HscApiClient {
   getInstanceStatus(): Promise<InstanceStatus>;
+  lookupDeviceRequest(userCode: string): Promise<DeviceRequest>;
+  decideDeviceRequest(userCode: string, approve: boolean): Promise<void>;
+  login(identifier: string, password: string): Promise<void>;
+  logout(): Promise<void>;
   globalSearch(query: string): Promise<SearchResultItem[]>;
 
   // Houses, Stacks, Chips, Revisions
@@ -158,13 +208,21 @@ export interface HscApiClient {
 
   // Access & Settings & Onboarding
   getAccessOverview(): Promise<AccessOverview>;
+  createUser(input: CreateUserInput): Promise<AccessUser>;
   createRegistrationKey(
     input: CreateRegistrationKeyInput,
   ): Promise<{ key: RegistrationKey; plainTextSecret: string }>;
   revokeRegistrationKey(keyId: string): Promise<void>;
+  createApiToken(
+    input: CreateApiTokenInput,
+  ): Promise<{ token: ApiToken; plainTextSecret: string }>;
+  revokeApiToken(tokenId: string): Promise<void>;
+  createPermissionRule(input: CreatePermissionRuleInput): Promise<ResourcePermissionRule>;
+  deletePermissionRule(ruleId: string): Promise<void>;
 
   getSettings(): Promise<InstanceSettings>;
   updateGeneralSettings(patch: Partial<InstanceSettings['general']>): Promise<InstanceSettings>;
+  createBackup(): Promise<{ snapshotPath: string; createdAt: string }>;
 
   completeOnboarding(payload: OnboardingSetupPayload): Promise<InstanceStatus>;
 }

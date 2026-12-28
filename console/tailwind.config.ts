@@ -6,8 +6,15 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: [
+          '"IBM Plex Sans"',
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          '"Segoe UI"',
+          'sans-serif',
+        ],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       colors: {
         bg: {
@@ -34,6 +41,8 @@ export default {
           hover: 'var(--hsc-accent-hover)',
           subtle: 'var(--hsc-accent-subtle)',
           fg: 'var(--hsc-accent-fg)',
+          solid: 'var(--hsc-accent-solid)',
+          'solid-hover': 'var(--hsc-accent-solid-hover)',
         },
         status: {
           success: 'var(--hsc-success)',
@@ -47,8 +56,28 @@ export default {
           'error-border': 'var(--hsc-error-border)',
         },
       },
+      // Type scale: nothing below 12px. xs is the dense-UI body size (13px).
       fontSize: {
-        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+        '2xs': ['0.75rem', { lineHeight: '1rem' }],
+        xs: ['0.8125rem', { lineHeight: '1.25rem' }],
+      },
+      // Radius tokens: controls (rounded) vs. surfaces (rounded-md / rounded-lg).
+      borderRadius: {
+        DEFAULT: '0.375rem',
+        md: '0.5rem',
+        lg: '0.5rem',
+      },
+      boxShadow: {
+        sm: 'var(--hsc-shadow-sm)',
+        lg: 'var(--hsc-shadow-lg)',
+        xl: 'var(--hsc-shadow-lg)',
+      },
+      spacing: {
+        sidebar: 'var(--hsc-sidebar-width)',
+        topbar: 'var(--hsc-topbar-height)',
+      },
+      maxWidth: {
+        page: '1280px',
       },
     },
   },

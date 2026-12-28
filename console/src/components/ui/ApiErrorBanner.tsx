@@ -1,16 +1,8 @@
-import { AlertTriangle, RefreshCw, Database } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { HscApiError } from '../../api/contract';
-import { useHscApi } from '../../state/ApiContext';
 import { Button } from './Button';
 
-export function ApiErrorBanner({
-  error,
-  onRetry,
-}: {
-  error: unknown;
-  onRetry?: () => void;
-}) {
-  const { fixturesPermitted, mode, setMode } = useHscApi();
+export function ApiErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const apiErr = error instanceof HscApiError ? error : null;
 
   return (
@@ -41,12 +33,6 @@ export function ApiErrorBanner({
               <Button size="xs" variant="secondary" onClick={onRetry}>
                 <RefreshCw className="h-3 w-3" />
                 Retry connection
-              </Button>
-            )}
-            {fixturesPermitted && mode === 'live' && (
-              <Button size="xs" variant="secondary" onClick={() => setMode('dev-fixtures')}>
-                <Database className="h-3 w-3" />
-                Switch to isolated Dev Fixtures
               </Button>
             )}
           </div>

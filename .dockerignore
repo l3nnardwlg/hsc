@@ -1,0 +1,12 @@
+# Build context for Dockerfile.server (repo root). The console has its own context in ./console.
+.git
+console
+docs
+*.md
+data
+backups
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*

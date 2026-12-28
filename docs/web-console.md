@@ -17,9 +17,9 @@ Per repository governance, the existing specification documents (`plan1.md`, `in
      ```
    - The Web Console uses **House, Stack, Chip** with canonical `/H{...}/S{...}/C{...}/I` addressing and raw `/I` inspection, plus CLI shorthand references from `infos.md` (`hsc read zeitgeist/auth.v1/decision`, `hsc watch zeitgeist/Auth.v1`).
 
-2. **House Alias Character Rules (`[a-z0-9]+` vs. `music-hall` Fixture)**:
+2. **House Alias Character Rules (`[a-z0-9]+`)**:
    - RFC-0001 §2 defines House aliases as *"ASCII-Buchstaben und Zahlen; zwingend lowercase"* (`^[a-z0-9]+$`), while RFC-0001 §7 lists exact character/punctuation rules under Open Architectural Decisions.
-   - New House creation in the console enforces RFC-0001 §2 (`[a-z0-9]+` with automatic lowercasing). The requested development fixture `music-hall` is included in the isolated fixture store and explicitly badged `RFC-0001 §7 legacy hyphen` so engineers can inspect legacy/open alias handling transparently.
+   - New House creation in the console enforces RFC-0001 §2 (`[a-z0-9]+` with automatic lowercasing). Existing Houses with hyphens returned by the server are badged `RFC-0001 §7 legacy hyphen`.
 
 3. **Naming Evolution (`AGF Brain` in RFC-0001 vs. `AGF HSC` / `hsc`)**:
    - `plan1.md` uses the working title *AGF Brain* and *Brain Sync Protocol* (with §6 component names explicitly marked *"nicht beschlossen"*), whereas the repository, `readme.md`, and `infos.md` establish **HSC** and the `hsc` CLI.
@@ -53,12 +53,10 @@ console/src/
 │   └── format.ts            # UTC timestamps, relative durations, byte sizes
 ├── api/
 │   ├── contract.ts          # Typed HscApiClient interface & structured HscApiError
-│   ├── httpClient.ts        # Production same-origin HTTP (/api/v1) + WebSocket (/api/v1/sync) client
-│   └── devFixtureClient.ts  # Explicit development-only adapter (disabled in production builds)
-├── fixtures/devFixtures.ts  # Isolated development fixture store (5 Houses, 10 Clients, 34 Agents)
+│   └── httpClient.ts        # Same-origin HTTP (/api/v1) + WebSocket (/api/v1/sync) client
 ├── state/
 │   ├── ThemeContext.tsx     # Light / Dark / System theme engine
-│   └── ApiContext.tsx       # Adapter boundary + Brain Sync 3s WebSocket listener
+│   └── ApiContext.tsx       # API client provider + Brain Sync 3s WebSocket listener
 ├── components/
 │   ├── ui/                  # Reusable Badge, StatusDot, Button, CopyButton, Modal, DiffViewer, MarkdownView
 │   └── shell/               # AppShell, GlobalSearchModal (Ctrl/Cmd+K), ConnectClientModal
@@ -131,14 +129,16 @@ npm run build
 From the repository root, run:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-This builds [`console/Dockerfile`](../console/Dockerfile) (`node:20-alpine` build stage → `nginx:1.27-alpine` static runtime with zero Node.js in production) and exposes the console on `http://localhost:8480` (configurable via `HSC_CONSOLE_PORT`):
+This builds and starts both services (see [`../console/README.md`](../console/README.md) for the variable reference):
 
-- **Connected to an HSC Server Daemon**: Set `HSC_BACKEND_URL=http://hsc-server:8480` so Nginx proxies `/api/v1/*` REST requests and upgrades `/api/v1/sync` persistent Brain Sync WebSocket connections automatically.
-- **Standalone Container (Before `server/` is Deployed)**: When `HSC_BACKEND_URL` is unset, `/api/v1/*` returns structured JSON `503 BACKEND_NOT_CONFIGURED` instead of failing upstream DNS startup. To evaluate the UI with isolated RFC-0001 fixtures inside Docker without rebuilding the image, run `HSC_ENABLE_FIXTURES=true docker compose up -d`.
-- **Healthcheck**: Built-in `GET /healthz` endpoint monitored by Docker `HEALTHCHECK`.
+- **`hsc-server`** ([`Dockerfile.server`](../Dockerfile.server)): the Go core server with its SQLite database in the `hsc-data` volume. It is not published to the host.
+- **`hsc-console`** ([`console/Dockerfile`](../console/Dockerfile), `node:20-alpine` build stage, `nginx:1.27-alpine` runtime): serves the static UI on `http://<server-ip>:8480` and proxies `/api/v1/*` REST requests and the `/api/v1/sync` Brain Sync WebSocket to `hsc-server` (`HSC_BACKEND_URL=http://hsc-server:8480`).
+- **Healthchecks**: both containers expose `GET /healthz`; the console starts only after the server is healthy.
+- **Standalone console**: if `HSC_BACKEND_URL` is unset (console image run on its own), `/api/v1/*` returns `503 BACKEND_NOT_CONFIGURED`.
+- **First run**: the server reports `onboardingRequired`, and the console opens the onboarding wizard (instance, administrator with password, first House, connect client).
 
 ### Serving Static Assets Directly from `hsc` Binary or External Proxy
 Alternatively, serve `console/dist/` directly from the `hsc` Go/Rust server binary or reverse proxy (`caddy` / `nginx`) with SPA fallback to `index.html`, forwarding `/api/v1/*` and WebSocket upgrades on `/api/v1/sync` to the HSC server daemon.

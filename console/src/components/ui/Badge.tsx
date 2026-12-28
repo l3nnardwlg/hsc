@@ -1,13 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
 
-export type BadgeVariant =
-  | 'neutral'
-  | 'mono'
-  | 'accent'
-  | 'success'
-  | 'warning'
-  | 'error';
+export type BadgeVariant = 'neutral' | 'mono' | 'accent' | 'success' | 'warning' | 'error';
 
 export function Badge({
   children,
@@ -24,16 +18,15 @@ export function Badge({
     <span
       title={title}
       className={clsx(
-        'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium leading-none border whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-full px-2 py-1 text-2xs font-medium leading-none border whitespace-nowrap',
         variant === 'neutral' && 'bg-bg-surface text-fg-secondary border-border',
-        variant === 'mono' && 'bg-bg-surface text-fg font-mono border-border text-[11px]',
+        variant === 'mono' && 'bg-bg-surface text-fg font-mono border-border',
         variant === 'accent' && 'bg-accent-subtle text-accent border-accent/25',
         variant === 'success' &&
           'bg-status-success-bg text-status-success border-status-success-border',
         variant === 'warning' &&
           'bg-status-warning-bg text-status-warning border-status-warning-border',
-        variant === 'error' &&
-          'bg-status-error-bg text-status-error border-status-error-border',
+        variant === 'error' && 'bg-status-error-bg text-status-error border-status-error-border',
         className,
       )}
     >

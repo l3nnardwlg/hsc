@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   Activity,
-  Search,
   AlertTriangle,
   GitCommitHorizontal,
   Building2,
@@ -22,8 +21,13 @@ import { parseHsciAddress } from '../lib/hsci';
 import { Badge, StatusDot } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
+import { SearchInput, inputBase } from '../components/ui/Field';
+import { PageHeader } from '../components/ui/Layout';
 
-const EVENT_TYPE_OPTIONS: Array<{ value: ActivityEventType | 'all'; label: string }> = [
+const EVENT_TYPE_OPTIONS: Array<{
+  value: ActivityEventType | 'all';
+  label: string;
+}> = [
   { value: 'all', label: 'All event types' },
   { value: 'conflict.detected', label: 'Conflict detected' },
   { value: 'conflict.resolved', label: 'Conflict resolved' },
@@ -41,39 +45,32 @@ const EVENT_TYPE_OPTIONS: Array<{ value: ActivityEventType | 'all'; label: strin
 const PAGE_SIZE = 15;
 
 export function ActivityView() {
-  const { api, mode, wsStreamState } = useHscApi();
+  const { api, wsStreamState } = useHscApi();
   const [eventType, setEventType] = useState<ActivityEventType | 'all'>('all');
   const [houseFilter, setHouseFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const [livePaused, setLivePaused] = useState(false);
 
   const { data: houses = [] } = useQuery({
-    queryKey: ['houses', mode],
+    queryKey: ['houses'],
     queryFn: () => api.listHouses(),
   });
 
-  const {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    refetch,
-  } = useInfiniteQuery({
-    queryKey: ['activity', mode, eventType, houseFilter, search],
-    queryFn: ({ pageParam }) =>
-      api.listActivity({
-        cursor: pageParam,
-        limit: PAGE_SIZE,
-        eventType,
-        houseAlias: houseFilter || undefined,
-        search: search || undefined,
-      }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-    refetchInterval: livePaused ? false : 15_000,
-  });
+  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } =
+    useInfiniteQuery({
+      queryKey: ['activity', eventType, houseFilter, search],
+      queryFn: ({ pageParam }) =>
+        api.listActivity({
+          cursor: pageParam,
+          limit: PAGE_SIZE,
+          eventType,
+          houseAlias: houseFilter || undefined,
+          search: search || undefined,
+        }),
+      initialPageParam: 0,
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+      refetchInterval: livePaused ? false : 15_000,
+    });
 
   const allItems = data?.pages.flatMap((p) => p.items) ?? [];
   const totalCount = data?.pages[0]?.total ?? 0;
@@ -104,56 +101,46 @@ export function ActivityView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-semibold tracking-tight text-fg">Activity</h1>
-            <Badge variant="mono">{totalCount} events</Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-fg-secondary">
-            Chronological ledger of HSCI knowledge mutations, Brain Sync revisions, client pairing,
-            agent registrations, and conflict events.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded border border-border bg-bg-surface px-2.5 py-1 text-2xs font-mono">
-            <StatusDot
-              tone={!livePaused && wsStreamState === 'connected' ? 'success' : 'neutral'}
-              pulse={!livePaused && wsStreamState === 'connected'}
-            />
-            <span>{livePaused ? 'Stream paused' : `Stream: ${wsStreamState}`}</span>
-          </div>
-          <Button
-            size="xs"
-            variant="secondary"
-            onClick={() => setLivePaused((p) => !p)}
-          >
-            {livePaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-            {livePaused ? 'Resume' : 'Pause'}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Activity
+            <Badge variant="neutral">{totalCount} events</Badge>
+          </span>
+        }
+        description="Chronological ledger of HSCI knowledge mutations, Brain Sync revisions, client pairing, agent registrations and conflict events."
+        actions={
+          <>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-surface px-3 py-1.5 text-2xs text-fg-secondary">
+              <StatusDot
+                tone={!livePaused && wsStreamState === 'connected' ? 'success' : 'neutral'}
+                pulse={!livePaused && wsStreamState === 'connected'}
+              />
+              <span>{livePaused ? 'Stream paused' : `Stream ${wsStreamState}`}</span>
+            </div>
+            <Button onClick={() => setLivePaused((p) => !p)}>
+              {livePaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+              {livePaused ? 'Resume' : 'Pause'}
+            </Button>
+          </>
+        }
+      />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-fg-muted" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter activity by summary, address, actor, revision..."
-            aria-label="Filter activity events"
-            className="h-8 w-full rounded border border-border bg-bg-elevated pl-8 pr-3 text-xs text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
-          />
-        </div>
+        <SearchInput
+          wrapperClassName="flex-1 min-w-[220px] max-w-sm"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filter activity by summary, address, actor, revision..."
+          aria-label="Filter activity events"
+        />
 
         <select
           aria-label="Filter by event type"
           value={eventType}
           onChange={(e) => setEventType(e.target.value as ActivityEventType | 'all')}
-          className="h-8 rounded border border-border bg-bg-elevated px-2.5 text-xs text-fg"
+          className={`${inputBase}`}
         >
           {EVENT_TYPE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -166,7 +153,7 @@ export function ActivityView() {
           aria-label="Filter activity by House"
           value={houseFilter}
           onChange={(e) => setHouseFilter(e.target.value)}
-          className="h-8 rounded border border-border bg-bg-elevated px-2.5 font-mono text-xs text-fg"
+          className={`${inputBase} font-mono`}
         >
           <option value="">All Houses</option>
           {houses.map((h) => (

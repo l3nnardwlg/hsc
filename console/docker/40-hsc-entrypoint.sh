@@ -4,21 +4,13 @@ set -eu
 PORT="${HSC_CONSOLE_INTERNAL_PORT:-8080}"
 API_BASE_URL="${HSC_API_BASE_URL:-/api/v1}"
 WS_URL="${HSC_WS_URL:-}"
-ENABLE_FIXTURES="${HSC_ENABLE_FIXTURES:-false}"
 BACKEND_URL="${HSC_BACKEND_URL:-}"
-
-if [ "$ENABLE_FIXTURES" = "true" ] || [ "$ENABLE_FIXTURES" = "1" ]; then
-  FIXTURES_BOOL="true"
-else
-  FIXTURES_BOOL="false"
-fi
 
 # 1. Emit runtime configuration consumed by index.html without rebuilding static assets
 cat <<EOF > /usr/share/nginx/html/runtime-config.js
 window.__HSC_RUNTIME_CONFIG__ = {
   apiBaseUrl: "${API_BASE_URL}",
-  wsBaseUrl: "${WS_URL}",
-  enableFixtures: ${FIXTURES_BOOL}
+  wsBaseUrl: "${WS_URL}"
 };
 EOF
 
@@ -32,10 +24,10 @@ if [ -n "$BACKEND_URL" ]; then
     proxy_http_version 1.1;
     proxy_set_header Upgrade \$http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host \$host;
+    proxy_set_header Host \$http_host;
     proxy_set_header X-Real-IP \$remote_addr;
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-Proto \$hsc_forwarded_proto;
     proxy_read_timeout 3600s;
     proxy_send_timeout 3600s;
   }
@@ -43,10 +35,10 @@ if [ -n "$BACKEND_URL" ]; then
   location /api/v1/ {
     proxy_pass ${CLEAN_BACKEND}/api/v1/;
     proxy_http_version 1.1;
-    proxy_set_header Host \$host;
+    proxy_set_header Host \$http_host;
     proxy_set_header X-Real-IP \$remote_addr;
     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-Proto \$hsc_forwarded_proto;
   }
 EOF
 )
@@ -61,6 +53,13 @@ EOF
 fi
 
 cat <<EOF > /etc/nginx/conf.d/default.conf
+# Keep the scheme set by an upstream TLS-terminating reverse proxy so the server
+# can mark session cookies Secure; fall back to the local scheme otherwise.
+map \$http_x_forwarded_proto \$hsc_forwarded_proto {
+  default \$http_x_forwarded_proto;
+  ""      \$scheme;
+}
+
 server {
   listen ${PORT};
   server_name _;

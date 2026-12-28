@@ -1,0 +1,20 @@
+# Binaries (anchored to the repo root so cmd/hsc-server and cmd/hsc-sim stay tracked)
+/hsc-server
+/hsc-server.exe
+/hsc-sim
+/hsc-sim.exe
+*.exe
+*.out
+*.test
+
+# Runtime SQLite & Backups
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+
+# Local env overrides
+.env
+.env.local
+config.local.yaml

@@ -9,7 +9,7 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { Bot, Search, Info, ArrowUpDown, LayoutList, FolderTree } from 'lucide-react';
+import { Bot, Info, ArrowUpDown, LayoutList, FolderTree } from 'lucide-react';
 import type { AgentConnectionState, AgentPermissionMode, AgentSession } from '../domain/types';
 import { useHscApi } from '../state/ApiContext';
 import { formatRelativeTime, formatShortDate } from '../lib/format';
@@ -17,11 +17,13 @@ import { Badge, StatusDot } from '../components/ui/Badge';
 import { CopyButton } from '../components/ui/CopyButton';
 import { Modal } from '../components/ui/Modal';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
+import { SearchInput, inputBase } from '../components/ui/Field';
+import { PageHeader } from '../components/ui/Layout';
 
 const columnHelper = createColumnHelper<AgentSession>();
 
 export function AgentsView() {
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
   const [searchParams] = useSearchParams();
 
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
@@ -38,7 +40,7 @@ export function AgentsView() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['agents', mode],
+    queryKey: ['agents'],
     queryFn: () => api.listAgentSessions(),
   });
 
@@ -146,7 +148,8 @@ export function AgentsView() {
                 /H&#123;{s.currentHouse}&#125;/S&#123;{s.currentStack}&#125;
               </Link>
               <div className="font-mono text-2xs text-fg-muted">
-                {s.subscriptions.length} subscription{s.subscriptions.length === 1 ? '' : 's'}
+                {s.subscriptions.length} subscription
+                {s.subscriptions.length === 1 ? '' : 's'}
               </div>
             </div>
           );
@@ -221,11 +224,7 @@ export function AgentsView() {
           return (
             <Badge
               variant={
-                val === 'direct-write'
-                  ? 'accent'
-                  : val === 'propose-write'
-                    ? 'neutral'
-                    : 'mono'
+                val === 'direct-write' ? 'accent' : val === 'propose-write' ? 'neutral' : 'mono'
               }
             >
               {val}
@@ -261,40 +260,37 @@ export function AgentsView() {
   }, [filteredSessions]);
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-semibold tracking-tight text-fg">Agents</h1>
-            <Badge variant="mono">
+    <div className="space-y-5">
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Agents
+            <Badge variant="neutral">
               {stats.active} active · {sessions.length} total sessions
             </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-fg-secondary">
-            Model-agnostic concurrent agent sessions attached to HSC clients and subscribed to
-            Brain Sync Stack contexts.
-          </p>
-        </div>
+          </span>
+        }
+        description="Model-agnostic concurrent agent sessions attached to HSC clients and subscribed to Brain Sync Stack contexts."
+      />
 
-        {/* Compact Technical Metrics Strip */}
-        <div className="flex flex-wrap items-center gap-2 font-mono text-2xs">
-          <span className="rounded border border-border bg-bg-surface px-2.5 py-1">
-            Active: <strong className="text-status-success">{stats.active}</strong>
-          </span>
-          <span className="rounded border border-border bg-bg-surface px-2.5 py-1">
-            Idle: <strong className="text-fg">{stats.idle}</strong>
-          </span>
-          <span className="rounded border border-border bg-bg-surface px-2.5 py-1">
-            Disconnected: <strong className="text-fg-secondary">{stats.disconnected}</strong>
-          </span>
-          <span className="rounded border border-border bg-bg-surface px-2.5 py-1">
-            Reads delivered: <strong className="text-fg">{stats.totalReads}</strong>
-          </span>
-          <span className="rounded border border-border bg-bg-surface px-2.5 py-1">
-            Writes: <strong className="text-fg">{stats.totalWrites}</strong>
-          </span>
-        </div>
+      {/* Metrics: one tile pattern, active session count carries the accent */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {(
+          [
+            ['Active', stats.active, 'text-status-success'],
+            ['Idle', stats.idle, 'text-fg'],
+            ['Disconnected', stats.disconnected, 'text-fg-secondary'],
+            ['Reads delivered', stats.totalReads, 'text-fg'],
+            ['Writes', stats.totalWrites, 'text-fg'],
+          ] as const
+        ).map(([label, value, tone]) => (
+          <div key={label} className="rounded-md border border-border bg-bg-elevated px-4 py-3">
+            <div className="text-2xs font-medium uppercase tracking-wider text-fg-secondary">
+              {label}
+            </div>
+            <div className={`mt-1 text-xl font-semibold tabular-nums ${tone}`}>{value}</div>
+          </div>
+        ))}
       </div>
 
       {/* Epistemic Provenance Notice (§8.5 requirement) */}
@@ -311,23 +307,19 @@ export function AgentsView() {
       {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-fg-muted" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter 30+ agents by name, model, client, stack..."
-              aria-label="Filter agent sessions"
-              className="h-8 w-full rounded border border-border bg-bg-elevated pl-8 pr-3 text-xs text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
-            />
-          </div>
+          <SearchInput
+            wrapperClassName="flex-1 min-w-[220px] max-w-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter 30+ agents by name, model, client, stack..."
+            aria-label="Filter agent sessions"
+          />
 
           <select
             aria-label="Filter by House"
             value={houseFilter}
             onChange={(e) => setHouseFilter(e.target.value)}
-            className="h-8 rounded border border-border bg-bg-elevated px-2.5 text-xs text-fg font-mono"
+            className={`${inputBase} font-mono`}
           >
             <option value="all">All Houses</option>
             {availableHouses.map((h) => (
@@ -341,7 +333,7 @@ export function AgentsView() {
             aria-label="Filter by permission mode"
             value={permFilter}
             onChange={(e) => setPermFilter(e.target.value as AgentPermissionMode | 'all')}
-            className="h-8 rounded border border-border bg-bg-elevated px-2.5 text-xs text-fg"
+            className={`${inputBase}`}
           >
             <option value="all">All permission modes</option>
             <option value="read-only">read-only</option>
@@ -411,18 +403,15 @@ export function AgentsView() {
       ) : layoutMode === 'table' ? (
         <div className="overflow-hidden rounded-md border border-border bg-bg-elevated">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
                 {table.getHeaderGroups().map((hg) => (
-                  <tr
-                    key={hg.id}
-                    className="border-b border-border bg-bg-surface text-2xs font-medium uppercase tracking-wider text-fg-secondary"
-                  >
+                  <tr key={hg.id}>
                     {hg.headers.map((header) => (
                       <th
                         key={header.id}
                         onClick={header.column.getToggleSortingHandler()}
-                        className="px-3 py-2 whitespace-nowrap cursor-pointer select-none hover:text-fg"
+                        className="whitespace-nowrap cursor-pointer select-none hover:text-fg"
                       >
                         <span className="inline-flex items-center gap-1">
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -433,10 +422,10 @@ export function AgentsView() {
                   </tr>
                 ))}
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {table.getRowModel().rows.length === 0 ? (
                   <tr>
-                    <td colSpan={columns.length} className="px-4 py-10 text-center text-fg-secondary">
+                    <td colSpan={columns.length} className="!py-10 text-center text-fg-secondary">
                       No agent sessions match the current filters.
                     </td>
                   </tr>
@@ -450,7 +439,7 @@ export function AgentsView() {
                       }`}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-3 py-2 align-top">
+                        <td key={cell.id}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
@@ -534,7 +523,8 @@ export function AgentsView() {
               <div>
                 <span className="text-fg-muted block">Parent Client</span>
                 <span className="text-fg">
-                  {inspectedAgent.parentClientName} (#{inspectedAgent.parentClientHash})
+                  {inspectedAgent.parentClientName} (#
+                  {inspectedAgent.parentClientHash})
                 </span>
               </div>
               <div>

@@ -7,26 +7,47 @@ Self-hosted administration and knowledge exploration console for **AGF HSC** (*G
 From the repository root (`hsc/`):
 
 ```bash
-docker compose up -d
+cp .env.example .env   # optional, every value has a default
+docker compose up -d --build
 ```
 
-The console is served at `http://localhost:8480` inside a lightweight `nginx:1.27-alpine` static container (no Node.js runtime in production).
+This starts the whole stack:
 
-### Runtime Environment Variables
+| Service | Image | Role |
+|---|---|---|
+| `hsc-server` | `Dockerfile.server` (Go, pure-Go SQLite, non-root) | API, Brain Sync WebSocket, SQLite in the `hsc-data` volume |
+| `hsc-console` | `console/Dockerfile` (nginx) | Serves the UI and proxies `/api/v1` (REST + WebSocket) to `hsc-server` |
+
+Open `http://<server-ip>:8480` and complete the first-run onboarding (instance name, administrator with password, first House). Only the console port is published; `hsc-server` is reachable inside the compose network only.
+
+### Reverse proxy / TLS
+
+Point your reverse proxy at the console port and forward `X-Forwarded-Proto`. The console keeps that header, so the server marks the session cookie `Secure` behind HTTPS. WebSocket upgrades on `/api/v1/sync` are handled by the console. If the proxy runs on the same host, set `HSC_BIND_ADDR=127.0.0.1` and set `HSC_PUBLIC_URL` to the public https URL.
+
+Caddy example:
+
+```
+hsc.example.com {
+  reverse_proxy 127.0.0.1:8480
+}
+```
+
+### Environment variables (`.env`)
 
 | Variable | Default | Description |
 |---|---|---|
-| `HSC_CONSOLE_PORT` | `8480` | Host port mapped to the console container |
-| `HSC_BACKEND_URL` | *(empty)* | Upstream HSC server URL for `/api/v1/*` and WebSocket `/api/v1/sync` (e.g. `http://hsc-server:8480`) |
-| `HSC_ENABLE_FIXTURES` | `false` | Set to `true` for standalone preview/evaluation of isolated RFC-0001 development fixtures |
-| `HSC_API_BASE_URL` | `/api/v1` | Browser REST base path injected into `/runtime-config.js` |
-| `HSC_WS_URL` | *(auto)* | Optional explicit Brain Sync WebSocket URL |
+| `HSC_CONSOLE_PORT` | `8480` | Host port the console is published on |
+| `HSC_BIND_ADDR` | `0.0.0.0` | Host interface for the published port (`127.0.0.1` behind a local reverse proxy) |
+| `HSC_INSTANCE_NAME` | `hsc.local` | Instance name shown in the UI |
+| `HSC_PUBLIC_URL` | `http://localhost:8480` | Public URL used for pairing commands |
+| `HSC_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `HSC_BOOTSTRAP_ADMIN_*`, `HSC_BOOTSTRAP_HOUSE` | *(empty)* | Optional headless first-run setup instead of the onboarding wizard |
 
-Example standalone preview with isolated RFC-0001 fixtures enabled:
+Console container only (`console/Dockerfile` defaults, set automatically by compose): `HSC_BACKEND_URL` (upstream for `/api/v1`), `HSC_API_BASE_URL`, `HSC_WS_URL`.
 
-```bash
-HSC_ENABLE_FIXTURES=true docker compose up -d
-```
+### Data and backups
+
+All state lives in the `hsc-data` Docker volume (`/data/hsc.db` and `/data/backups`). Back it up with `docker run --rm -v hsc_hsc-data:/data -v "$PWD":/out alpine tar czf /out/hsc-data.tgz -C /data .`.
 
 ## Local Development
 
@@ -36,7 +57,7 @@ npm install
 npm run dev
 ```
 
-In development (`npm run dev`), the console enables the isolated **Development Fixture Adapter** (`DEV FIXTURES` banner at top) populated with RFC-0001 sample data (`zeitgeist`, `guckloch`, `music-hall`, `ackerschnacker`, `infrastructure`, 10 registered clients, and 34 concurrent agent sessions). You can toggle between `dev-fixtures` and `live` (`/api/v1`) at any time from the top banner, account menu, or **Settings → Diagnostics**.
+In development (`npm run dev`) the console talks to a real HSC server. Vite proxies nothing by default: set `VITE_HSC_API_BASE_URL` (and optionally `VITE_HSC_WS_URL`) to point at a running backend, or run the console behind the same origin as the server. The console contains no mock or fixture data.
 
 ## Verification & Production Build
 
@@ -47,8 +68,8 @@ npm test
 npm run build
 ```
 
-`npm run build` outputs pure static assets into `console/dist/` with locally bundled Inter and JetBrains Mono WOFF2 fonts, zero external CDN dependencies, and zero Node.js runtime requirements in production.
+`npm run build` outputs pure static assets into `console/dist/` with locally bundled IBM Plex Sans and IBM Plex Mono WOFF2 fonts, zero external CDN dependencies, and zero Node.js runtime requirements in production.
 
-In production builds (`vite build`), the development fixture adapter is disabled by default and the console connects strictly to the same-origin self-hosted HSC server (`/api/v1` and `ws(s)://<host>/api/v1/sync`). To build a standalone preview bundle with development fixtures enabled for UI review, set `VITE_HSC_ENABLE_FIXTURES=true`.
+The console connects strictly to the same-origin self-hosted HSC server (`/api/v1` and `ws(s)://<host>/api/v1/sync`).
 
 See [`../docs/web-console.md`](../docs/web-console.md) for the complete architecture guide, RFC-0001 alignment notes, design system reference, and missing backend endpoint inventory.

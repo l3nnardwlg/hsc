@@ -9,17 +9,7 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import {
-  Monitor,
-  Terminal,
-  Server,
-  GitBranch,
-  KeyRound,
-  Search,
-  Pencil,
-  Trash2,
-  Plus,
-} from 'lucide-react';
+import { Monitor, Terminal, Server, GitBranch, KeyRound, Pencil, Trash2, Plus } from 'lucide-react';
 import type { ClientKind, HscClient } from '../domain/types';
 import { useHscApi } from '../state/ApiContext';
 import { formatRelativeTime, formatShortDate } from '../lib/format';
@@ -29,6 +19,8 @@ import { CopyButton } from '../components/ui/CopyButton';
 import { Modal } from '../components/ui/Modal';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
 import { ConnectClientModal } from '../components/shell/ConnectClientModal';
+import { SearchInput, inputBase } from '../components/ui/Field';
+import { PageHeader } from '../components/ui/Layout';
 
 const KIND_LABELS: Record<ClientKind, string> = {
   desktop: 'Desktop',
@@ -56,7 +48,7 @@ function ClientKindIcon({ kind }: { kind: ClientKind }) {
 const columnHelper = createColumnHelper<HscClient>();
 
 export function ClientsView() {
-  const { api, mode } = useHscApi();
+  const { api } = useHscApi();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
 
@@ -77,7 +69,7 @@ export function ClientsView() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['clients', mode],
+    queryKey: ['clients'],
     queryFn: () => api.listClients(),
   });
 
@@ -154,7 +146,8 @@ export function ClientsView() {
                       to={`/agents?q=${encodeURIComponent(c.name)}`}
                       className="text-accent hover:underline"
                     >
-                      {c.connectedAgentsCount} active agent{c.connectedAgentsCount === 1 ? '' : 's'}
+                      {c.connectedAgentsCount} active agent
+                      {c.connectedAgentsCount === 1 ? '' : 's'}
                     </Link>
                   </>
                 )}
@@ -259,7 +252,8 @@ export function ClientsView() {
                   to={`/houses/${encodeURIComponent(c.activeContext.houseAlias)}/stacks/${encodeURIComponent(c.activeContext.stackAlias)}`}
                   className="block font-mono text-2xs text-fg-secondary hover:text-accent"
                 >
-                  /H&#123;{c.activeContext.houseAlias}&#125;/S&#123;{c.activeContext.stackAlias}
+                  /H&#123;{c.activeContext.houseAlias}&#125;/S&#123;
+                  {c.activeContext.stackAlias}
                   &#125;
                 </Link>
               ) : (
@@ -337,46 +331,40 @@ export function ClientsView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-semibold tracking-tight text-fg">Clients</h1>
-            <Badge variant="mono">
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Clients
+            <Badge variant="neutral">
               {connectedCount} connected / {clients.length} registered
             </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-fg-secondary">
-            Workstations, CLI installations, headless servers, CI/CD runners, and service accounts
-            authenticated with this HSC server.
-          </p>
-        </div>
-
-        <Button size="sm" variant="primary" onClick={() => setConnectOpen(true)}>
-          <Plus className="h-3.5 w-3.5" />
-          Connect Client
-        </Button>
-      </div>
+          </span>
+        }
+        description="Workstations, CLI installations, headless servers, CI/CD runners and service accounts authenticated with this HSC server."
+        actions={
+          <Button variant="primary" onClick={() => setConnectOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            Connect client
+          </Button>
+        }
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[220px] max-w-sm">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-fg-muted" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, #ClientHash, identity, OS, IP..."
-              aria-label="Search clients"
-              className="h-8 w-full rounded border border-border bg-bg-elevated pl-8 pr-3 text-xs text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
-            />
-          </div>
+          <SearchInput
+            wrapperClassName="flex-1 min-w-[220px] max-w-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, #ClientHash, identity, OS, IP..."
+            aria-label="Search clients"
+          />
 
           <select
             aria-label="Filter by client type"
             value={kindFilter}
             onChange={(e) => setKindFilter(e.target.value as ClientKind | 'all')}
-            className="h-8 rounded border border-border bg-bg-elevated px-2.5 text-xs text-fg"
+            className={`${inputBase}`}
           >
             <option value="all">All client types</option>
             <option value="desktop">Desktop clients</option>
@@ -420,15 +408,12 @@ export function ClientsView() {
       ) : (
         <div className="overflow-hidden rounded-md border border-border bg-bg-elevated">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="hsc-table">
               <thead>
                 {table.getHeaderGroups().map((hg) => (
-                  <tr
-                    key={hg.id}
-                    className="border-b border-border bg-bg-surface text-2xs font-medium uppercase tracking-wider text-fg-secondary"
-                  >
+                  <tr key={hg.id}>
                     {hg.headers.map((header) => (
-                      <th key={header.id} className="px-3.5 py-2.5 whitespace-nowrap">
+                      <th key={header.id} className="whitespace-nowrap">
                         {header.isPlaceholder
                           ? null
                           : flexRender(header.column.columnDef.header, header.getContext())}
@@ -437,10 +422,10 @@ export function ClientsView() {
                   </tr>
                 ))}
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {table.getRowModel().rows.length === 0 ? (
                   <tr>
-                    <td colSpan={columns.length} className="px-4 py-10 text-center text-fg-secondary">
+                    <td colSpan={columns.length} className="!py-10 text-center text-fg-secondary">
                       No clients match the current filter.
                     </td>
                   </tr>
@@ -453,7 +438,7 @@ export function ClientsView() {
                       }`}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-3.5 py-2.5 align-top">
+                        <td key={cell.id}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
@@ -486,7 +471,7 @@ export function ClientsView() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             aria-label="New client name"
-            className="h-8 w-full rounded border border-border bg-bg px-2.5 font-mono text-xs text-fg"
+            className={`${inputBase} w-full font-mono`}
           />
           {actionError && (
             <div className="rounded border border-status-error-border bg-status-error-bg px-3 py-2 text-status-error">
@@ -541,7 +526,9 @@ export function ClientsView() {
       <ConnectClientModal
         open={connectOpen}
         onClose={() => setConnectOpen(false)}
-        serverUrl={typeof window !== 'undefined' ? window.location.origin : 'https://hsc.example.com'}
+        serverUrl={
+          typeof window !== 'undefined' ? window.location.origin : 'https://hsc.example.com'
+        }
       />
     </div>
   );

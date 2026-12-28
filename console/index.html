@@ -6,6 +6,18 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/hsc-mark.svg" />
     <title>HSC Console — Shared Knowledge Infrastructure</title>
+    <script>
+      // Apply the stored theme before first paint to avoid a light-mode flash.
+      (function () {
+        try {
+          var pref = localStorage.getItem('hsc.console.theme') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-bg text-fg antialiased selection:bg-accent/15 selection:text-fg">
     <div id="root"></div>
