@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,12 @@ import (
 
 	"github.com/l3nnardwlg/hsc/client"
 )
+
+func writeJSONOut(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
 
 func (a *app) status(ctx context.Context, args []string) error {
 	fs := a.flags("status", "")
@@ -75,7 +82,8 @@ func (a *app) printCache(ctx context.Context, w io.Writer) {
 }
 
 func (a *app) houses(ctx context.Context, args []string) error {
-	fs := a.flags("houses", "[house | house/stack]")
+	fs := a.flags("houses", "[house | house/stack] [--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	pos, err := parse(fs, args, 0, 1)
 	if err != nil {
 		return err
@@ -91,6 +99,9 @@ func (a *app) houses(ctx context.Context, args []string) error {
 		hs, err := c.Houses(ctx)
 		if err != nil {
 			return explain(err, cfg)
+		}
+		if *asJSON {
+			return writeJSONOut(a.io.out, hs)
 		}
 		if len(hs) == 0 {
 			fmt.Fprintln(a.io.out, "No houses visible to this device.")
@@ -108,6 +119,9 @@ func (a *app) houses(ctx context.Context, args []string) error {
 		if err != nil {
 			return explain(err, cfg)
 		}
+		if *asJSON {
+			return writeJSONOut(a.io.out, ss)
+		}
 		fmt.Fprintln(w, "STACK\tCHIPS")
 		for _, s := range ss {
 			fmt.Fprintf(w, "%s/%s\t%d\n", pos[0], s.Alias, s.ChipCount)
@@ -122,6 +136,9 @@ func (a *app) houses(ctx context.Context, args []string) error {
 	cs, err := c.Chips(ctx, ref)
 	if err != nil {
 		return explain(err, cfg)
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, cs)
 	}
 	fmt.Fprintln(w, "CHIP\tREVISION\tSTATE\tAUTHOR")
 	for _, ch := range cs {
@@ -315,8 +332,9 @@ func stdinIsPiped(r io.Reader) bool {
 }
 
 func (a *app) search(ctx context.Context, args []string) error {
-	fs := a.flags("search", "<query> [--offline]")
+	fs := a.flags("search", "<query> [--offline] [--json]")
 	offline := fs.Bool("offline", false, "search the local cache only")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	pos, err := parse(fs, args, 1, -1)
 	if err != nil {
 		return err
@@ -327,6 +345,9 @@ func (a *app) search(ctx context.Context, args []string) error {
 	if !*offline && sessErr == nil {
 		res, err := c.Search(ctx, query)
 		if err == nil {
+			if *asJSON {
+				return writeJSONOut(a.io.out, res)
+			}
 			if len(res) == 0 {
 				fmt.Fprintln(a.io.out, "No results.")
 			}
@@ -371,8 +392,9 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func (a *app) history(ctx context.Context, args []string) error {
-	fs := a.flags("history", "<house/stack | house/stack/chip> [-n <limit>]")
+	fs := a.flags("history", "<house/stack | house/stack/chip> [-n <limit>] [--json]")
 	limit := fs.Int("n", 20, "maximum number of revisions to show")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	pos, err := parse(fs, args, 1, 1)
 	if err != nil {
 		return err
@@ -397,12 +419,15 @@ func (a *app) history(ctx context.Context, args []string) error {
 	if err != nil {
 		return explain(err, cfg)
 	}
+	if *limit > 0 && len(revs) > *limit {
+		revs = revs[:*limit]
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, revs)
+	}
 	if len(revs) == 0 {
 		fmt.Fprintln(a.io.out, "No revisions found.")
 		return nil
-	}
-	if *limit > 0 && len(revs) > *limit {
-		revs = revs[:*limit]
 	}
 
 	w := tabwriter.NewWriter(a.io.out, 0, 0, 2, ' ', 0)
@@ -420,7 +445,8 @@ func (a *app) history(ctx context.Context, args []string) error {
 }
 
 func (a *app) conflicts(ctx context.Context, args []string) error {
-	fs := a.flags("conflicts", "")
+	fs := a.flags("conflicts", "[--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	if _, err := parse(fs, args, 0, 0); err != nil {
 		return err
 	}
@@ -431,6 +457,9 @@ func (a *app) conflicts(ctx context.Context, args []string) error {
 	chips, err := c.Conflicts(ctx)
 	if err != nil {
 		return explain(err, cfg)
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, chips)
 	}
 	if len(chips) == 0 {
 		fmt.Fprintln(a.io.out, "No open conflicts.")

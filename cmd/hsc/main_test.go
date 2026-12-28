@@ -676,3 +676,24 @@ func TestHistoryAndConflictsCommands(t *testing.T) {
 		t.Fatalf("history output missing summaries:\n%s", out.String())
 	}
 }
+
+func TestJSONOutputFlag(t *testing.T) {
+	e := newTestEnv(t)
+	a, out, errb := e.connected("")
+	if code := run(t, a, "houses", "--json"); code != 0 {
+		t.Fatalf("houses --json: exit %d err=%q", code, errb.String())
+	}
+	var houses []client.House
+	if err := json.Unmarshal([]byte(out.String()), &houses); err != nil || len(houses) == 0 {
+		t.Fatalf("invalid houses JSON (%v): %s", err, out.String())
+	}
+
+	a2, out2, errb2 := e.connected("")
+	if code := run(t, a2, "conflicts", "--json"); code != 0 {
+		t.Fatalf("conflicts --json: exit %d err=%q", code, errb2.String())
+	}
+	var conflicts []client.Chip
+	if err := json.Unmarshal([]byte(out2.String()), &conflicts); err != nil {
+		t.Fatalf("invalid conflicts JSON (%v): %s", err, out2.String())
+	}
+}
