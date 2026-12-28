@@ -88,6 +88,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleListChips))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleCreateChip))
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks/{stack}/chips/{chip}", h.requireAuth(h.handleGetChip))
+	mux.HandleFunc("DELETE /api/v1/houses/{house}/stacks/{stack}/chips/{chip}", h.requireAuth(h.handleDeleteChip))
 	mux.HandleFunc("PUT /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/index", h.requireAuth(h.handleUpdateChipIndex))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/conflicts/resolve", h.requireAuth(h.handleResolveConflict))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/restore", h.requireAuth(h.handleRestoreRevision))
@@ -576,6 +577,25 @@ func (h *Handler) handleUpdateChipIndex(w http.ResponseWriter, r *http.Request, 
 		h.auth.RecordAgentIO(p.AgentID, 0, 1, 0, updated.CanonicalAddress, updated.CurrentRevisionID)
 	}
 	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *Handler) handleDeleteChip(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	stackAlias := pathParam(r, "stack")
+	chipAlias := pathParam(r, "chip")
+	perms := h.acl.ChipPermissions(p, houseAlias, stackAlias)
+	if !perms.CanWrite {
+		h.auth.RecordAudit(p.Handle, "chip.delete", hsci.FormatChip(houseAlias, stackAlias, chipAlias), r.RemoteAddr, "denied", "Missing write permission")
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Write access denied for this Stack.")
+		return
+	}
+	summary := strings.TrimSpace(r.URL.Query().Get("summary"))
+	if err := h.store.DeleteChip(houseAlias, stackAlias, chipAlias, summary, p.ToAuthor()); err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.ToAuthor().Handle, "chip.delete", hsci.FormatChip(houseAlias, stackAlias, chipAlias), r.RemoteAddr, "allowed", "Chip soft-deleted")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) handleResolveConflict(w http.ResponseWriter, r *http.Request, p acl.Principal) {

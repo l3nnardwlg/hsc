@@ -440,3 +440,53 @@ func TestSecurityHeadersAndRequestID(t *testing.T) {
 		t.Errorf("X-Request-Id = %q, want trace-custom-123", got)
 	}
 }
+
+func TestDeleteChipAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	resp := postJSON(t, c, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips", map[string]interface{}{
+		"alias":        "TempChip",
+		"indexContent": "ephemeral",
+		"summary":      "create",
+	}, tok)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create chip status = %d, want 201", resp.StatusCode)
+	}
+
+	delReq, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips/TempChip", nil)
+	delReq.Header.Set("Cookie", "hsc_session="+tok)
+	delResp, err := c.Do(delReq)
+	if err != nil {
+		t.Fatalf("delete chip: %v", err)
+	}
+	delResp.Body.Close()
+	if delResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete chip status = %d, want 204", delResp.StatusCode)
+	}
+
+	getReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips/TempChip", nil)
+	getReq.Header.Set("Cookie", "hsc_session="+tok)
+	getResp, err := c.Do(getReq)
+	if err != nil {
+		t.Fatalf("get deleted chip: %v", err)
+	}
+	getResp.Body.Close()
+	if getResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("get deleted chip status = %d, want 404", getResp.StatusCode)
+	}
+
+	// Deleting again returns 404.
+	delReq2, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips/TempChip", nil)
+	delReq2.Header.Set("Cookie", "hsc_session="+tok)
+	delResp2, err := c.Do(delReq2)
+	if err != nil {
+		t.Fatalf("delete chip again: %v", err)
+	}
+	delResp2.Body.Close()
+	if delResp2.StatusCode != http.StatusNotFound {
+		t.Fatalf("second delete status = %d, want 404", delResp2.StatusCode)
+	}
+}

@@ -746,6 +746,80 @@ func (s *Store) CreateChip(in CreateChipInput, perms ChipPermissions) (Chip, err
 	return s.GetChip(house, in.StackAlias, chipAlias, perms)
 }
 
+// DeleteChip soft-deletes a Chip in `stackAlias`, records an activity event, and publishes a Brain Sync delta.
+func (s *Store) DeleteChip(houseAlias, stackAlias, chipAlias, summary string, actor AuthorAttribution) error {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	now := nowISO()
+	canonicalAddr := hsci.FormatChip(house, stackAlias, chipAlias)
+	if strings.TrimSpace(summary) == "" {
+		summary = fmt.Sprintf("Deleted Chip %s", canonicalAddr)
+	}
+	actorJSON, _ := json.Marshal(actor)
+
+	var actEvt ActivityEvent
+	var actSeq, deltaSeq int64
+
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		res, err := tx.Exec(
+			`UPDATE chips SET deleted = 1, conflict_status = 'clean', updated_at = ?
+			 WHERE house_alias = ? AND stack_alias = ? AND alias = ? AND deleted = 0`,
+			now, house, stackAlias, chipAlias,
+		)
+		if err != nil {
+			return err
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			return fmt.Errorf("%w: chip %s", ErrNotFound, canonicalAddr)
+		}
+
+		_, _ = tx.Exec(
+			`UPDATE conflict_variants SET resolved = 1 WHERE house_alias = ? AND stack_alias = ? AND chip_alias = ? AND resolved = 0`,
+			house, stackAlias, chipAlias,
+		)
+		_, _ = tx.Exec(`UPDATE stacks SET updated_at = ? WHERE house_alias = ? AND alias = ?`, now, house, stackAlias)
+		_, _ = tx.Exec(`UPDATE houses SET updated_at = ?, updated_by_json = ? WHERE alias = ?`, now, string(actorJSON), house)
+
+		actEvt = ActivityEvent{
+			ID:          randomID("evt"),
+			Type:        "chip.deleted",
+			Timestamp:   now,
+			Actor:       actor,
+			HouseAlias:  house,
+			StackAlias:  stackAlias,
+			ChipAlias:   chipAlias,
+			HSCIAddress: canonicalAddr,
+			Summary:     summary,
+		}
+		actSeq, err = insertActivityTx(tx, actEvt)
+		if err != nil {
+			return err
+		}
+		deltaSeq, err = insertSyncJournalTx(tx, "chip.deleted", house, stackAlias, chipAlias, canonicalAddr, "", map[string]string{
+			"summary": summary,
+		}, now)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+
+	s.metrics.IncChipWrites()
+	s.metrics.IncSyncEvents()
+	actEvt.Seq = actSeq
+	s.bus.PublishActivity(events.ActivityNotification{Seq: actSeq, Event: actEvt})
+	s.bus.PublishDelta(events.SyncDeltaNotification{
+		Seq:         deltaSeq,
+		EventType:   "chip.deleted",
+		HouseAlias:  house,
+		StackAlias:  stackAlias,
+		ChipAlias:   chipAlias,
+		HSCIAddress: canonicalAddr,
+		Timestamp:   now,
+	})
+	return nil
+}
+
 // GetChip resolves a Chip in `stackAlias` (or via Stack inheritance from `parent_stack_alias` if not locally defined)
 // along with all open sibling `{ClientHash}` conflict variants.
 func (s *Store) GetChip(houseAlias, stackAlias, chipAlias string, perms ChipPermissions) (Chip, error) {
