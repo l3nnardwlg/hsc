@@ -151,6 +151,11 @@ func (e *Evaluator) EffectiveLevel(p Principal, houseAlias, stackAlias string) L
 		_ = rows.Close()
 	}
 
+	// Auditors are strictly read-only and must never be elevated by wildcard or group ACL rules.
+	if p.Role == "auditor" && base > LevelRead {
+		base = LevelRead
+	}
+
 	// If caller carries explicit scope ceilings (API token, client key, service account), cap or grant within ceiling
 	if len(p.ScopeCeilings) > 0 {
 		ceiling := MatchScopes(p.ScopeCeilings, house, stackAlias)

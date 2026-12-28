@@ -1,6 +1,7 @@
 package acl_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/l3nnardwlg/hsc/internal/acl"
@@ -89,5 +90,67 @@ func TestMatchScopes_BestWins(t *testing.T) {
 	// Read-only on other stacks
 	if got := acl.MatchScopes(scopes, "zeitgeist", "Database.v1"); got != acl.LevelRead {
 		t.Errorf("other stacks should only get read; got %v", got)
+	}
+}
+
+// ─── Evaluator (DB-backed) ───────────────────────────────────────────────────
+
+func TestEvaluatorAuditorStrictlyReadOnly(t *testing.T) {
+	store, err := storage.Open(storage.Options{
+		DatabasePath: filepath.Join(t.TempDir(), "acl.db"),
+		BackupDir:    t.TempDir(),
+	})
+	if err != nil {
+		t.Fatalf("storage.Open: %v", err)
+	}
+	defer store.Close()
+
+	// Insert a broad wildcard read-write rule that would otherwise match any user.
+	if _, err := store.DB().Exec(
+		`INSERT INTO acl_rules (id, target_type, house_alias, stack_alias, hsci_pattern, subject_type, subject_name, access, updated_at)
+		 VALUES ('acl-test-1', 'house', '*', '', '/H{*}/*', 'user', '*', 'read-write', '2026-01-01T00:00:00Z')`,
+	); err != nil {
+		t.Fatalf("insert acl rule: %v", err)
+	}
+
+	eval := acl.NewEvaluator(store.DB())
+	auditor := acl.Principal{
+		Authenticated: true,
+		Kind:          "user",
+		ID:            "aud-1",
+		Handle:        "auditor1",
+		Role:          "auditor",
+	}
+
+	if eval.IsInstanceAdmin(auditor) {
+		t.Fatal("auditor must never be instance admin")
+	}
+	if lvl := eval.EffectiveLevel(auditor, "zeitgeist", "Auth.v1"); lvl != acl.LevelRead {
+		t.Fatalf("auditor EffectiveLevel = %v, want LevelRead even with wildcard write rule", lvl)
+	}
+	perms := eval.ChipPermissions(auditor, "zeitgeist", "Auth.v1")
+	if !perms.CanRead || perms.CanWrite || perms.CanApprove || perms.CanResolveConflict {
+		t.Fatalf("auditor ChipPermissions = %+v, want read-only", perms)
+	}
+
+	// Regular member gets read-write via the wildcard rule, and agent cannot approve.
+	member := acl.Principal{
+		Authenticated: true,
+		Kind:          "user",
+		ID:            "mem-1",
+		Handle:        "dev1",
+		Role:          "member",
+	}
+	if lvl := eval.EffectiveLevel(member, "zeitgeist", "Auth.v1"); lvl != acl.LevelReadWrite {
+		t.Fatalf("member EffectiveLevel = %v, want LevelReadWrite", lvl)
+	}
+	agent := member
+	agent.AgentName = "claude-code"
+	agentPerms := eval.ChipPermissions(agent, "zeitgeist", "Auth.v1")
+	if !agentPerms.CanWrite || agentPerms.CanApprove {
+		t.Fatalf("agent should write but not approve: %+v", agentPerms)
+	}
+	if author := agent.ToAuthor(); author.Kind != "agent" || author.Handle != "agent:claude-code" {
+		t.Fatalf("unexpected agent author: %+v", author)
 	}
 }
