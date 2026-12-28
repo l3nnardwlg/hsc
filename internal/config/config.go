@@ -126,6 +126,20 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("HSC_PUBLIC_URL"); v != "" {
 		cfg.Server.PublicURL = strings.TrimRight(v, "/")
 	}
+	if v := os.Getenv("HSC_ENVIRONMENT"); v != "" {
+		cfg.Server.Environment = v
+	}
+	if v := os.Getenv("HSC_CORS_ORIGINS"); v != "" {
+		var origins []string
+		for _, part := range strings.Split(v, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				origins = append(origins, trimmed)
+			}
+		}
+		if len(origins) > 0 {
+			cfg.Server.CORSOrigins = origins
+		}
+	}
 	if v := os.Getenv("HSC_STATIC_DIR"); v != "" {
 		cfg.Server.StaticDir = v
 	}
@@ -135,9 +149,19 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("HSC_BACKUP_DIR"); v != "" {
 		cfg.Storage.BackupDir = v
 	}
+	if v := os.Getenv("HSC_MAX_INDEX_KIB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.Storage.MaxIndexSizeKiB = n
+		}
+	}
 	if v := os.Getenv("HSC_SYNC_TICK_MS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 100 {
 			cfg.Sync.TickIntervalMs = n
+		}
+	}
+	if v := os.Getenv("HSC_SESSION_TTL_HOURS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.Security.SessionTTLHours = n
 		}
 	}
 	if v := os.Getenv("HSC_RATE_LIMIT_RPS"); v != "" {
