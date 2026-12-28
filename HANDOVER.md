@@ -1,8 +1,8 @@
 # HSC – Handover Document
 
-**Branch:** `feat/hsc-core-phase2`  
-**Date:** 2026-12-13  
-**Status:** Phase 2 — **COMPLETE** (Package 2.8 Testing & Production Hardening done 2026-12-13)
+**Branch:** `main` (unified Phase 2 Core + Client/CLI/MCP + Console UX redesign)  
+**Date:** 2026-12-28  
+**Status:** Phase 2 & Client/MCP v0.1 — **COMPLETE & UNIFIED ON MAIN**
 
 ---
 
@@ -115,15 +115,14 @@ internal/storage  → 8 tests  — CreateHouse (dup rejected), ListStacks, GetCh
 
 ---
 
-## 4. Remaining Work
+## 4. Recent Enhancements (Dec 2026)
 
-**None for Phase 2.** All packages 2.1–2.8 are complete.
-
-### Potential Phase 3 items (not scoped)
-- Full-text search UI integration (`internal/search` package exists but no UI)
-- `auditor` role ACL enforcement audit (see Architecture Decisions)
-- Token-based WebSocket auth (currently session-cookie-only for the browser console)
-- hsc-sim against a production Docker Compose deployment (manual smoke test)
+- Unified `feat/hsc-core-phase2` (Go backend, device auth, Go client, CLI, MCP bridge) and `feat/hsc-console-ux` (redesigned Console UI & Overview) into `main`.
+- Enforced strict read-only ceiling for the `auditor` role in `internal/acl/acl.go`.
+- Added `DELETE /api/v1/houses/{house}/stacks/{stack}/chips/{chip}` soft-delete and `PATCH /api/v1/houses/{house}` description update endpoints, plus `X-Request-Id` and `Permissions-Policy` middleware.
+- Extended Go client, CLI (`hsc history`, `hsc conflicts`, `hsc rm`, `--json` output, `cursor`/`antigravity` agent presets), and MCP bridge (`hsc_history`, `hsc_conflicts`).
+- Added keyboard shortcuts modal (`?`) and new API client methods to the Web Console.
+- Added unit test suites for `internal/config`, `internal/events`, `internal/metrics`, `internal/search`, `internal/auth`, `internal/api`, and `console/src/lib/format.ts`, plus GitHub Actions CI (`.github/workflows/ci.yml`) and `Makefile`.
 
 ---
 
