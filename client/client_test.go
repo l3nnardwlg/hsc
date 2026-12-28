@@ -636,3 +636,55 @@ func TestParseRefs(t *testing.T) {
 		t.Error("ParseChipRef(a/b) should fail")
 	}
 }
+
+func TestRevisionsConflictsAndDeleteChip(t *testing.T) {
+	e := newEnv(t)
+	c := client.New(e.ts.URL, e.session)
+	ctx := context.Background()
+	ref := client.ChipRef{House: testHouse, Stack: testStack, Chip: "HistoryTest"}
+
+	ch1, err := c.CreateChip(ctx, ref, "v1 content", client.WriteOptions{Summary: "init"})
+	if err != nil {
+		t.Fatalf("CreateChip: %v", err)
+	}
+	ch2, err := c.UpdateChip(ctx, ref, ch1.CurrentRevisionID, "v2 content", client.WriteOptions{Summary: "second"})
+	if err != nil {
+		t.Fatalf("UpdateChip: %v", err)
+	}
+
+	revs, err := c.Revisions(ctx, client.StackRef{House: ref.House, Stack: ref.Stack}, ref.Chip)
+	if err != nil {
+		t.Fatalf("Revisions: %v", err)
+	}
+	if len(revs) < 2 {
+		t.Fatalf("expected >= 2 revisions, got %d", len(revs))
+	}
+
+	// Trigger a conflict using the stale revision ch1.CurrentRevisionID.
+	_, err = c.UpdateChip(ctx, ref, ch1.CurrentRevisionID, "stale concurrent write", client.WriteOptions{Summary: "stale"})
+	if err == nil {
+		t.Fatal("expected ConflictError on stale base revision")
+	}
+	conflicts, err := c.Conflicts(ctx)
+	if err != nil {
+		t.Fatalf("Conflicts: %v", err)
+	}
+	found := false
+	for _, cf := range conflicts {
+		if cf.Alias == ref.Chip && cf.CurrentRevisionID == ch2.CurrentRevisionID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected %s in open conflicts, got %+v", ref.Chip, conflicts)
+	}
+
+	// Soft-delete the chip.
+	if err := c.DeleteChip(ctx, ref, "cleanup"); err != nil {
+		t.Fatalf("DeleteChip: %v", err)
+	}
+	var ae *client.APIError
+	if _, err := c.Chip(ctx, ref); !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
+		t.Fatalf("expected 404 after DeleteChip, got %v", err)
+	}
+}

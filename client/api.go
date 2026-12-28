@@ -63,6 +63,24 @@ type ConflictVariant struct {
 	BaseRevisionID string `json:"baseRevisionId"`
 }
 
+// Revision is one immutable entry in a chip's revision history.
+type Revision struct {
+	ID                     string  `json:"id"`
+	HouseAlias             string  `json:"houseAlias"`
+	StackAlias             string  `json:"stackAlias"`
+	ChipAlias              string  `json:"chipAlias"`
+	HSCIAddress            string  `json:"hsciAddress"`
+	ParentRevisionID       *string `json:"parentRevisionId"`
+	Author                 Author  `json:"author"`
+	Timestamp              string  `json:"timestamp"`
+	Summary                string  `json:"summary"`
+	Content                string  `json:"content"`
+	ApprovalState          string  `json:"approvalState"`
+	IsConflictVariant      bool    `json:"isConflictVariant"`
+	ConflictClientHash     string  `json:"conflictClientHash,omitempty"`
+	RestoredFromRevisionID string  `json:"restoredFromRevisionId,omitempty"`
+}
+
 // AgentSession is a live or recent AI agent attached to a client.
 type AgentSession struct {
 	ID               string  `json:"id"`
@@ -330,6 +348,31 @@ func (c *Client) UpdateChip(ctx context.Context, ref ChipRef, expectedRevision, 
 func (c *Client) Search(ctx context.Context, query string) ([]SearchResult, error) {
 	var out []SearchResult
 	return out, c.do(ctx, http.MethodGet, "/search?q="+url.QueryEscape(query), nil, &out)
+}
+
+// Revisions lists the revision history of a stack, optionally filtered to one chip.
+func (c *Client) Revisions(ctx context.Context, ref StackRef, chipAlias string) ([]Revision, error) {
+	p := "/houses/" + seg(ref.House) + "/stacks/" + seg(ref.Stack) + "/revisions"
+	if strings.TrimSpace(chipAlias) != "" {
+		p += "?chip=" + url.QueryEscape(chipAlias)
+	}
+	var out []Revision
+	return out, c.do(ctx, http.MethodGet, p, nil, &out)
+}
+
+// Conflicts lists all chips that currently have unresolved conflict variants.
+func (c *Client) Conflicts(ctx context.Context) ([]Chip, error) {
+	var out []Chip
+	return out, c.do(ctx, http.MethodGet, "/conflicts", nil, &out)
+}
+
+// DeleteChip soft-deletes a chip on the server.
+func (c *Client) DeleteChip(ctx context.Context, ref ChipRef, summary string) error {
+	p := chipPath(ref)
+	if strings.TrimSpace(summary) != "" {
+		p += "?summary=" + url.QueryEscape(summary)
+	}
+	return c.do(ctx, http.MethodDelete, p, nil, nil)
 }
 
 // AgentSessions lists agent sessions.
