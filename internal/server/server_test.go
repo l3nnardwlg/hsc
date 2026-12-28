@@ -490,3 +490,24 @@ func TestDeleteChipAPI(t *testing.T) {
 		t.Fatalf("second delete status = %d, want 404", delResp2.StatusCode)
 	}
 }
+
+func TestUpdateHouseAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	patchReq, _ := http.NewRequest(http.MethodPatch, ts.URL+"/api/v1/houses/testhaus", bytes.NewBufferString(`{"description":"Updated knowledge space"}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchReq.Header.Set("Cookie", "hsc_session="+tok)
+	resp, err := c.Do(patchReq)
+	if err != nil {
+		t.Fatalf("PATCH house: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("PATCH house status = %d, want 200", resp.StatusCode)
+	}
+	body := readBody(t, resp)
+	if body["description"] != "Updated knowledge space" {
+		t.Fatalf("description = %v, want Updated knowledge space", body["description"])
+	}
+}

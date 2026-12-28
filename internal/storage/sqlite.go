@@ -325,6 +325,50 @@ func (s *Store) CreateHouse(in CreateHouseInput) (House, error) {
 	return s.GetHouse(alias)
 }
 
+// UpdateHouseDescription updates a House's description and records an activity event.
+func (s *Store) UpdateHouseDescription(houseAlias, description string, actor AuthorAttribution) (House, error) {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	desc := strings.TrimSpace(description)
+	if desc == "" {
+		return House{}, fmt.Errorf("%w: description cannot be empty", ErrValidation)
+	}
+	now := nowISO()
+	actorJSON, _ := json.Marshal(actor)
+
+	var actEvt ActivityEvent
+	var actSeq int64
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		res, err := tx.Exec(
+			`UPDATE houses SET description = ?, updated_at = ?, updated_by_json = ? WHERE alias = ?`,
+			desc, now, string(actorJSON), house,
+		)
+		if err != nil {
+			return err
+		}
+		affected, _ := res.RowsAffected()
+		if affected == 0 {
+			return fmt.Errorf("%w: house /H{%s}", ErrNotFound, house)
+		}
+		actEvt = ActivityEvent{
+			ID:          randomID("evt"),
+			Type:        "house.updated",
+			Timestamp:   now,
+			Actor:       actor,
+			HouseAlias:  house,
+			HSCIAddress: hsci.FormatHouse(house),
+			Summary:     fmt.Sprintf("Updated description for /H{%s}", house),
+		}
+		actSeq, err = insertActivityTx(tx, actEvt)
+		return err
+	})
+	if err != nil {
+		return House{}, err
+	}
+	actEvt.Seq = actSeq
+	s.bus.PublishActivity(events.ActivityNotification{Seq: actSeq, Event: actEvt})
+	return s.GetHouse(house)
+}
+
 // GetHouse returns a single House with live aggregated Stack, Chip, Conflict, Client, and Agent counts.
 func (s *Store) GetHouse(houseAlias string) (House, error) {
 	norm := hsci.NormalizeHouseAlias(houseAlias)

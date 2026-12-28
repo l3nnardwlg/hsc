@@ -81,6 +81,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/houses", h.requireAuth(h.handleListHouses))
 	mux.HandleFunc("POST /api/v1/houses", h.requireAuth(h.handleCreateHouse))
 	mux.HandleFunc("GET /api/v1/houses/{house}", h.requireAuth(h.handleGetHouse))
+	mux.HandleFunc("PATCH /api/v1/houses/{house}", h.requireAuth(h.handleUpdateHouse))
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks", h.requireAuth(h.handleListStacks))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks", h.requireAuth(h.handleCreateStack))
@@ -372,6 +373,28 @@ func (h *Handler) handleGetHouse(w http.ResponseWriter, r *http.Request, p acl.P
 		return
 	}
 	writeJSON(w, http.StatusOK, house)
+}
+
+func (h *Handler) handleUpdateHouse(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	if h.acl.EffectiveLevel(p, houseAlias, "") < acl.LevelReadWrite {
+		h.auth.RecordAudit(p.Handle, "house.update", hsci.FormatHouse(houseAlias), r.RemoteAddr, "denied", "Missing write permission")
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Write permission required to update this House.")
+		return
+	}
+	var body struct {
+		Description string `json:"description"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	updated, err := h.store.UpdateHouseDescription(houseAlias, body.Description, p.ToAuthor())
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
 }
 
 func (h *Handler) handleListStacks(w http.ResponseWriter, r *http.Request, p acl.Principal) {
