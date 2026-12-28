@@ -57,6 +57,7 @@ func commands() []command {
 		{"houses", "List houses, or the stacks/chips inside one", (*app).houses},
 		{"read", "Print a chip: hsc read house/stack/chip", (*app).read},
 		{"write", "Create or update a chip", (*app).write},
+		{"rm", "Soft-delete a chip: hsc rm house/stack/chip", (*app).rm},
 		{"history", "Show revision history for a chip or stack", (*app).history},
 		{"conflicts", "List chips with unresolved conflict variants", (*app).conflicts},
 		{"search", "Search the knowledge base", (*app).search},

@@ -697,3 +697,21 @@ func TestJSONOutputFlag(t *testing.T) {
 		t.Fatalf("invalid conflicts JSON (%v): %s", err, out2.String())
 	}
 }
+
+func TestRmCommand(t *testing.T) {
+	e := newTestEnv(t)
+	a, out, errb := e.connected("")
+
+	if code := run(t, a, "write", "testhaus/Core.v1/Disposable", "--text", "temp"); code != 0 {
+		t.Fatalf("write: exit %d err=%q", code, errb.String())
+	}
+	if code := run(t, a, "rm", "testhaus/Core.v1/Disposable", "--summary", "obsolete"); code != 0 {
+		t.Fatalf("rm: exit %d err=%q", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "Deleted testhaus/Core.v1/Disposable.") {
+		t.Fatalf("unexpected rm output: %s", out.String())
+	}
+	if code := run(t, a, "read", "testhaus/Core.v1/Disposable"); code == 0 {
+		t.Fatal("expected read of deleted chip to fail")
+	}
+}

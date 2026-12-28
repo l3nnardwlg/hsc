@@ -475,3 +475,29 @@ func (a *app) conflicts(ctx context.Context, args []string) error {
 	}
 	return nil
 }
+
+func (a *app) rm(ctx context.Context, args []string) error {
+	fs := a.flags("rm", "<house/stack/chip> [--summary <reason>]")
+	summary := fs.String("summary", "", "short reason for deleting the chip")
+	pos, err := parse(fs, args, 1, 1)
+	if err != nil {
+		return err
+	}
+	ref, err := client.ParseChipRef(pos[0])
+	if err != nil {
+		return usagef("%v", err)
+	}
+	cfg, c, err := a.session()
+	if err != nil {
+		return err
+	}
+	if err := c.DeleteChip(ctx, ref, *summary); err != nil {
+		return explain(err, cfg)
+	}
+	if cache, err := a.openCache(); err == nil {
+		_ = cache.DeleteChip(ctx, ref)
+		_ = cache.Close()
+	}
+	fmt.Fprintf(a.io.out, "Deleted %s.\n", ref)
+	return nil
+}
