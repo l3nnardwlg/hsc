@@ -17,12 +17,20 @@ const openAPISpecJSON = `{
     "/api/v1/onboarding/complete": { "post": { "summary": "Initialize primary owner administrator and first House" } },
     "/api/v1/auth/login": { "post": { "summary": "Authenticate user with handle/email and password" } },
     "/api/v1/auth/logout": { "post": { "summary": "Terminate active web session" } },
+    "/api/v1/auth/me": { "get": { "summary": "Return currently authenticated principal metadata" } },
+    "/api/v1/auth/device/start": { "post": { "summary": "Start OAuth-style device authorization flow for CLI pairing" } },
+    "/api/v1/auth/device/token": { "post": { "summary": "Poll device code to exchange for client credentials" } },
+    "/api/v1/auth/device/lookup": { "get": { "summary": "Look up pending device authorization request by user code" } },
+    "/api/v1/auth/device/decision": { "post": { "summary": "Approve or deny a pending device authorization request" } },
     "/api/v1/search": { "get": { "summary": "ACL-filtered full-text search across Houses, Stacks, Chips, Clients, and Agents" } },
     "/api/v1/houses": {
       "get": { "summary": "List accessible Houses" },
       "post": { "summary": "Create a new House and initial Stack" }
     },
-    "/api/v1/houses/{house}": { "get": { "summary": "Get single House metadata and counts" } },
+    "/api/v1/houses/{house}": {
+      "get": { "summary": "Get single House metadata and counts" },
+      "patch": { "summary": "Update House description" }
+    },
     "/api/v1/houses/{house}/stacks": {
       "get": { "summary": "List Stacks in House" },
       "post": { "summary": "Create or branch a Stack with optional parent inheritance" }
@@ -32,7 +40,8 @@ const openAPISpecJSON = `{
       "post": { "summary": "Create a Chip and initial immutable Index (/I) revision" }
     },
     "/api/v1/houses/{house}/stacks/{stack}/chips/{chip}": {
-      "get": { "summary": "Get Chip Index, metadata, permissions, and open conflict variants" }
+      "get": { "summary": "Get Chip Index, metadata, permissions, and open conflict variants" },
+      "delete": { "summary": "Soft-delete a Chip and broadcast a Brain Sync deletion delta" }
     },
     "/api/v1/houses/{house}/stacks/{stack}/chips/{chip}/index": {
       "put": { "summary": "Commit new Chip Index revision with If-Match OCC or preserve {ClientHash} conflict variant" }
