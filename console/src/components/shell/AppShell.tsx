@@ -177,30 +177,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
+    let chordPrefix = '';
+    let chordTimer: number | null = null;
+    const clearChord = () => {
+      chordPrefix = '';
+      if (chordTimer !== null) {
+        window.clearTimeout(chordTimer);
+        chordTimer = null;
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        clearChord();
         setSearchOpen((prev) => !prev);
         return;
       }
-      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        const target = e.target as HTMLElement | null;
-        const tag = target?.tagName?.toLowerCase();
-        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !target?.isContentEditable) {
-          e.preventDefault();
-          setShortcutsOpen((prev) => !prev);
-          return;
-        }
-      }
       if (e.key === 'Escape') {
+        clearChord();
         setNavOpen(false);
         setUserMenuOpen(false);
         setShortcutsOpen(false);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const typing =
+        tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable);
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        clearChord();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (chordPrefix === 'g') {
+        clearChord();
+        const dest: Record<string, string> = {
+          o: '/overview',
+          h: '/houses',
+          c: '/clients',
+          a: '/agents',
+          s: '/settings',
+        };
+        if (dest[lower]) {
+          e.preventDefault();
+          void navigate(dest[lower]);
+        }
+        return;
+      }
+
+      if (lower === 'g') {
+        chordPrefix = 'g';
+        chordTimer = window.setTimeout(clearChord, 800);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    return () => {
+      clearChord();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [navigate]);
 
   useEffect(() => {
     setUserMenuOpen(false);

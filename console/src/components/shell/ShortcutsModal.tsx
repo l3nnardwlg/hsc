@@ -14,6 +14,16 @@ const SHORTCUTS: { group: string; items: ShortcutRow[] }[] = [
       { keys: ['Esc'], description: 'Close active modal, drawer, or menu' },
     ],
   },
+  {
+    group: 'Navigation',
+    items: [
+      { keys: ['g', 'o'], description: 'Go to Overview' },
+      { keys: ['g', 'h'], description: 'Go to Houses' },
+      { keys: ['g', 'c'], description: 'Go to Clients' },
+      { keys: ['g', 'a'], description: 'Go to Agents' },
+      { keys: ['g', 's'], description: 'Go to Settings' },
+    ],
+  },
 ];
 
 export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
