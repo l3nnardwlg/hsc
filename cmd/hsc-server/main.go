@@ -3,24 +3,57 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 
+	"github.com/l3nnardwlg/hsc/internal/api"
 	"github.com/l3nnardwlg/hsc/internal/config"
 	"github.com/l3nnardwlg/hsc/internal/server"
+	"github.com/l3nnardwlg/hsc/internal/storage"
 )
 
 func main() {
 	configPath := flag.String("config", os.Getenv("HSC_CONFIG_FILE"), "Optional path to HSC YAML configuration file")
+	showVersion := flag.Bool("version", false, "Print hsc-server version and exit")
+	checkConfig := flag.Bool("check-config", false, "Validate configuration and exit")
+	verifyDB := flag.String("verify-db", "", "Run SQLite integrity_check on a database or backup file and exit")
+	restoreFrom := flag.String("restore-from", "", "Atomically restore database from a verified backup snapshot and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("hsc-server %s (%s/%s)\n", api.ServerVersion, runtime.GOOS, runtime.GOARCH)
+		return
+	}
+	if *verifyDB != "" {
+		if err := storage.VerifyBackupIntegrity(*verifyDB); err != nil {
+			slog.Error("database integrity check failed", "path", *verifyDB, "error", err)
+			os.Exit(1)
+		}
+		fmt.Printf("OK: %s passed SQLite integrity_check\n", *verifyDB)
+		return
+	}
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		slog.Error("failed to load HSC configuration", "error", err)
 		os.Exit(1)
+	}
+	if *checkConfig {
+		fmt.Printf("OK: configuration valid (host=%s port=%d db=%s)\n", cfg.Server.Host, cfg.Server.Port, cfg.Storage.DatabasePath)
+		return
+	}
+	if *restoreFrom != "" {
+		if err := storage.RestoreDatabaseFile(*restoreFrom, cfg.Storage.DatabasePath); err != nil {
+			slog.Error("database restore failed", "from", *restoreFrom, "to", cfg.Storage.DatabasePath, "error", err)
+			os.Exit(1)
+		}
+		fmt.Printf("OK: restored %s -> %s\n", *restoreFrom, cfg.Storage.DatabasePath)
+		return
 	}
 
 	logger := buildLogger(cfg.Log.Level, cfg.Log.Format)
