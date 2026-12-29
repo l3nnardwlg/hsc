@@ -717,3 +717,47 @@ func TestUpdateStackAndUndeleteChipAPI(t *testing.T) {
 		t.Fatalf("undeleted content = %v, want revive me", body["indexContent"])
 	}
 }
+
+func TestExportAndImportHouseAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	cr := postJSON(t, c, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips", map[string]string{
+		"alias": "ExportedChip", "indexContent": "portable knowledge", "summary": "init",
+	}, tok)
+	cr.Body.Close()
+
+	expReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/houses/testhaus/export", nil)
+	expReq.Header.Set("Cookie", "hsc_session="+tok)
+	expResp, err := c.Do(expReq)
+	if err != nil {
+		t.Fatalf("GET export: %v", err)
+	}
+	if expResp.StatusCode != http.StatusOK {
+		t.Fatalf("export status = %d, want 200", expResp.StatusCode)
+	}
+	rawExport, _ := io.ReadAll(expResp.Body)
+	expResp.Body.Close()
+
+	// Create target house and import snapshot.
+	ch := postJSON(t, c, ts.URL+"/api/v1/houses", map[string]string{
+		"alias": "mirror", "description": "mirror house", "initialStackAlias": "Core.v1",
+	}, tok)
+	ch.Body.Close()
+
+	impReq, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/houses/mirror/import", bytes.NewReader(rawExport))
+	impReq.Header.Set("Content-Type", "application/json")
+	impReq.Header.Set("Cookie", "hsc_session="+tok)
+	impResp, err := c.Do(impReq)
+	if err != nil {
+		t.Fatalf("POST import: %v", err)
+	}
+	if impResp.StatusCode != http.StatusOK {
+		t.Fatalf("import status = %d, want 200", impResp.StatusCode)
+	}
+	impBody := readBody(t, impResp)
+	if impBody["chipsCreated"].(float64) != 1 {
+		t.Fatalf("chipsCreated = %v, want 1", impBody["chipsCreated"])
+	}
+}

@@ -84,6 +84,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/houses/{house}", h.requireAuth(h.handleGetHouse))
 	mux.HandleFunc("PATCH /api/v1/houses/{house}", h.requireAuth(h.handleUpdateHouse))
 	mux.HandleFunc("DELETE /api/v1/houses/{house}", h.requireAdmin(h.handleDeleteHouse))
+	mux.HandleFunc("GET /api/v1/houses/{house}/export", h.requireAuth(h.handleExportHouse))
+	mux.HandleFunc("POST /api/v1/houses/{house}/import", h.requireAuth(h.handleImportHouse))
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks", h.requireAuth(h.handleListStacks))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks", h.requireAuth(h.handleCreateStack))
@@ -447,6 +449,43 @@ func (h *Handler) handleDeleteHouse(w http.ResponseWriter, r *http.Request, p ac
 	}
 	h.auth.RecordAudit(p.Handle, "house.delete", hsci.FormatHouse(houseAlias), r.RemoteAddr, "allowed", "Deleted House")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleExportHouse(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	if h.acl.EffectiveLevel(p, houseAlias, "") < acl.LevelRead {
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Read access denied for this House.")
+		return
+	}
+	snap, err := h.store.ExportHouse(houseAlias)
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "house.export", hsci.FormatHouse(houseAlias), r.RemoteAddr, "allowed", "Exported House JSON snapshot")
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (h *Handler) handleImportHouse(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	if h.acl.EffectiveLevel(p, houseAlias, "") < acl.LevelReadWrite {
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Write access required to import into this House.")
+		return
+	}
+	var snap storage.HouseExport
+	if err := decodeJSON(r, &snap); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	perms := h.acl.ChipPermissions(p, houseAlias, "")
+	res, err := h.store.ImportHouse(houseAlias, snap, p.ToAuthor(), perms)
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "house.import", hsci.FormatHouse(houseAlias), r.RemoteAddr, "allowed",
+		fmt.Sprintf("Imported %d stacks, %d created, %d updated", res.StacksCreated, res.ChipsCreated, res.ChipsUpdated))
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (h *Handler) handleDeleteStack(w http.ResponseWriter, r *http.Request, p acl.Principal) {
