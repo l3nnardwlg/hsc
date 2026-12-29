@@ -761,3 +761,23 @@ func TestExportAndImportHouseAPI(t *testing.T) {
 		t.Fatalf("chipsCreated = %v, want 1", impBody["chipsCreated"])
 	}
 }
+
+func TestDiagnosticsAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/diagnostics", nil)
+	req.Header.Set("Cookie", "hsc_session="+tok)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/v1/diagnostics: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("diagnostics status = %d, want 200", resp.StatusCode)
+	}
+	body := readBody(t, resp)
+	if body["dbIntegrityOk"] != true {
+		t.Fatalf("dbIntegrityOk = %v, want true", body["dbIntegrityOk"])
+	}
+}

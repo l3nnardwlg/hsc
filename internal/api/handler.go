@@ -130,6 +130,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/settings", h.requireAuth(h.handleGetSettings))
 	mux.HandleFunc("PATCH /api/v1/settings/general", h.requireAdmin(h.handlePatchGeneralSettings))
+	mux.HandleFunc("GET /api/v1/diagnostics", h.requireAdmin(h.handleDiagnostics))
 	mux.HandleFunc("GET /api/v1/backups", h.requireAdmin(h.handleListBackups))
 	mux.HandleFunc("POST /api/v1/backups/create", h.requireAdmin(h.handleCreateBackup))
 }
@@ -1305,6 +1306,28 @@ func (h *Handler) handlePatchGeneralSettings(w http.ResponseWriter, r *http.Requ
 	}
 	h.auth.RecordAudit(p.Handle, "settings.general.update", "instance", r.RemoteAddr, "allowed", "Updated general instance settings")
 	h.handleGetSettings(w, r, p)
+}
+
+func (h *Handler) handleDiagnostics(w http.ResponseWriter, _ *http.Request, _ acl.Principal) {
+	integrity, err := h.store.VerifyIntegrity()
+	integrityOK := err == nil && integrity == "ok"
+	usedBytes, totalChips, totalRevs, openConflicts := h.store.StorageStats()
+	backups, _ := h.store.ListBackups()
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"version":         ServerVersion,
+		"protocolVersion": protocol.Version,
+		"uptimeSeconds":   h.metrics.UptimeSeconds(),
+		"memorySysMiB":    h.metrics.MemorySysMiB(),
+		"wsSubscribers":   h.metrics.ActiveWSSubscribers(),
+		"dbIntegrity":     integrity,
+		"dbIntegrityOk":   integrityOK,
+		"storageBytes":    usedBytes,
+		"totalChips":      totalChips,
+		"totalRevisions":  totalRevs,
+		"openConflicts":   openConflicts,
+		"backupCount":     len(backups),
+		"syncSeq":         h.store.CurrentSyncSeq(),
+	})
 }
 
 func (h *Handler) handleListBackups(w http.ResponseWriter, _ *http.Request, _ acl.Principal) {
