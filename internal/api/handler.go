@@ -22,7 +22,8 @@ import (
 	"github.com/l3nnardwlg/hsc/pkg/protocol"
 )
 
-const ServerVersion = "0.2.0"
+// ServerVersion is overridden at build time via -ldflags -X.
+var ServerVersion = "1.0.0-rc.1"
 
 // Handler wires the HSC Core HTTP REST endpoints onto a Go 1.22+ ServeMux.
 type Handler struct {
