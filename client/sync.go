@@ -348,3 +348,23 @@ func SyncOnce(ctx context.Context, c *Client, cache *Cache, stacks []StackRef) (
 	}
 	return chips, nil
 }
+
+// SyncAll discovers every visible House and Stack and refreshes the local cache for all of them.
+func SyncAll(ctx context.Context, c *Client, cache *Cache) (chips int, stacks int, err error) {
+	houses, err := c.Houses(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	var refs []StackRef
+	for _, h := range houses {
+		stList, err := c.Stacks(ctx, h.Alias)
+		if err != nil {
+			return 0, 0, fmt.Errorf("list stacks for %s: %w", h.Alias, err)
+		}
+		for _, st := range stList {
+			refs = append(refs, StackRef{House: h.Alias, Stack: st.Alias})
+		}
+	}
+	n, err := SyncOnce(ctx, c, cache, refs)
+	return n, len(refs), err
+}
