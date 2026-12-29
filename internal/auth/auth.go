@@ -731,6 +731,21 @@ func (s *Service) ResetUserPassword(userID, newPassword string) error {
 	})
 }
 
+// CleanupExpired deletes expired web sessions and expired device authorization codes.
+func (s *Service) CleanupExpired() (sessionsRemoved, devicesRemoved int64) {
+	now := nowISO()
+	_ = s.store.WithWriteLock(func(tx *sql.Tx) error {
+		if res, err := tx.Exec(`DELETE FROM web_sessions WHERE expires_at < ?`, now); err == nil {
+			sessionsRemoved, _ = res.RowsAffected()
+		}
+		if res, err := tx.Exec(`DELETE FROM device_codes WHERE expires_at < ?`, now); err == nil {
+			devicesRemoved, _ = res.RowsAffected()
+		}
+		return nil
+	})
+	return sessionsRemoved, devicesRemoved
+}
+
 // CreateRegistrationKey issues a new client registration key, returning its metadata and one-time plaintext secret.
 func (s *Service) CreateRegistrationKey(label string, reusable, ephemeral bool, expiresInDays int, preAuthScopes []string) (RegistrationKeyView, string, error) {
 	if expiresInDays <= 0 {

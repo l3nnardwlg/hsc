@@ -233,3 +233,33 @@ func TestAdminUpdateUserAndResetPassword(t *testing.T) {
 		t.Fatalf("login after reset failed: %v", err)
 	}
 }
+
+func TestCleanupExpiredSessionsAndDevices(t *testing.T) {
+	svc := newTestAuthService(t)
+	_, owner, err := svc.CompleteOnboarding(OnboardingPayload{
+		AdminHandle:   "admin",
+		AdminPassword: "Password123!",
+	}, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("onboarding: %v", err)
+	}
+	// Insert an already-expired session and device code.
+	if _, err := svc.store.DB().Exec(
+		`INSERT INTO web_sessions(id, token_hash, user_id, ip_address, user_agent, created_at, expires_at)
+		 VALUES ('ses_old', 'hash_old', ?, '127.0.0.1', 'ua', '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z')`,
+		owner.ID,
+	); err != nil {
+		t.Fatalf("insert expired session: %v", err)
+	}
+	if _, err := svc.store.DB().Exec(
+		`INSERT INTO device_codes(device_code_hash, user_code, client_name, os, arch, client_version, requested_from, status, created_at, expires_at)
+		 VALUES ('dc_old', 'AAAA-BBBB', 'old-pc', 'linux', 'amd64', '0.1.0', '127.0.0.1', 'pending', '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z')`,
+	); err != nil {
+		t.Fatalf("insert expired device code: %v", err)
+	}
+
+	sRemoved, dRemoved := svc.CleanupExpired()
+	if sRemoved != 1 || dRemoved != 1 {
+		t.Fatalf("CleanupExpired() = (%d, %d), want (1, 1)", sRemoved, dRemoved)
+	}
+}
