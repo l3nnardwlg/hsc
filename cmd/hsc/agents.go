@@ -52,7 +52,7 @@ func (a *app) mcp(ctx context.Context, args []string) error {
 
 func (a *app) agents(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return usagef("usage: hsc agents list | hsc agents connect <claude-code|opencode|cursor|antigravity|generic>")
+		return usagef("usage: hsc agents list | hsc agents connect <claude-code|opencode|cursor|antigravity|windsurf|codex|generic>")
 	}
 	switch args[0] {
 	case "list":
@@ -124,16 +124,19 @@ func (a *app) agentsConnect(args []string) error {
 	case "opencode":
 		fmt.Fprintf(w, "Add this to opencode.json (project) or ~/.config/opencode/opencode.json (global):\n\n")
 		fmt.Fprintf(w, "    {\n      \"mcp\": {\n        \"hsc\": {\n          \"type\": \"local\",\n          \"command\": [%q, \"mcp\", \"serve\"],\n          \"enabled\": true\n        }\n      }\n    }\n\n", exe)
-	case "cursor", "antigravity":
+	case "cursor", "antigravity", "windsurf":
 		fmt.Fprintf(w, "Add this entry under mcpServers in your %s MCP configuration:\n\n", strings.ToLower(pos[0]))
 		fmt.Fprintf(w, "    {\n      \"mcpServers\": {\n        \"hsc\": {\n          \"command\": %q,\n          \"args\": [\"mcp\", \"serve\"]\n        }\n      }\n    }\n\n", exe)
+	case "codex":
+		fmt.Fprintf(w, "Add HSC to Codex CLI (~/.codex/config.toml):\n\n")
+		fmt.Fprintf(w, "    [mcp_servers.hsc]\n    command = %q\n    args = [\"mcp\", \"serve\"]\n\n", exe)
 	case "generic":
 		fmt.Fprintf(w, "Any MCP host: run this as a stdio server.\n\n    command: %s\n    args:    mcp serve\n\n", quoteIfNeeded(exe))
 	default:
-		return usagef("unknown tool %q (use claude-code, opencode, cursor, antigravity, or generic)", pos[0])
+		return usagef("unknown tool %q (use claude-code, opencode, cursor, antigravity, windsurf, codex, or generic)", pos[0])
 	}
 	printWSLHint(w)
-	fmt.Fprintln(w, "Tools offered to the agent: hsc_search, hsc_browse, hsc_read, hsc_write, hsc_history, hsc_conflicts.")
+	fmt.Fprintln(w, "Tools offered to the agent: hsc_search, hsc_browse, hsc_read, hsc_write, hsc_history, hsc_conflicts, hsc_diff, hsc_delete, hsc_restore, hsc_create_stack.")
 	fmt.Fprintln(w, "Writes are attributed to the agent by name, so you can tell who wrote what in the console.")
 	return nil
 }
