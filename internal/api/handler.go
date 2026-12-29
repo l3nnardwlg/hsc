@@ -87,12 +87,14 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks", h.requireAuth(h.handleListStacks))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks", h.requireAuth(h.handleCreateStack))
+	mux.HandleFunc("PATCH /api/v1/houses/{house}/stacks/{stack}", h.requireAuth(h.handleUpdateStack))
 	mux.HandleFunc("DELETE /api/v1/houses/{house}/stacks/{stack}", h.requireAuth(h.handleDeleteStack))
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleListChips))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleCreateChip))
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks/{stack}/chips/{chip}", h.requireAuth(h.handleGetChip))
 	mux.HandleFunc("DELETE /api/v1/houses/{house}/stacks/{stack}/chips/{chip}", h.requireAuth(h.handleDeleteChip))
+	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/undelete", h.requireAuth(h.handleUndeleteChip))
 	mux.HandleFunc("PUT /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/index", h.requireAuth(h.handleUpdateChipIndex))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/conflicts/resolve", h.requireAuth(h.handleResolveConflict))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips/{chip}/restore", h.requireAuth(h.handleRestoreRevision))
@@ -461,6 +463,45 @@ func (h *Handler) handleDeleteStack(w http.ResponseWriter, r *http.Request, p ac
 	}
 	h.auth.RecordAudit(p.Handle, "stack.delete", hsci.FormatStack(houseAlias, stackAlias), r.RemoteAddr, "allowed", "Deleted Stack")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleUpdateStack(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	stackAlias := pathParam(r, "stack")
+	if h.acl.EffectiveLevel(p, houseAlias, stackAlias) < acl.LevelReadWrite {
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Write permission required to update Stack.")
+		return
+	}
+	var body struct {
+		Description string `json:"description"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	st, err := h.store.UpdateStackDescription(houseAlias, stackAlias, body.Description, p.ToAuthor())
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (h *Handler) handleUndeleteChip(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	stackAlias := pathParam(r, "stack")
+	chipAlias := pathParam(r, "chip")
+	perms := h.acl.ChipPermissions(p, houseAlias, stackAlias)
+	if !perms.CanWrite {
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Write access denied for this Stack.")
+		return
+	}
+	chip, err := h.store.UndeleteChip(houseAlias, stackAlias, chipAlias, p.ToAuthor(), perms)
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, chip)
 }
 
 func (h *Handler) handleListStacks(w http.ResponseWriter, r *http.Request, p acl.Principal) {

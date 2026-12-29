@@ -680,3 +680,40 @@ func TestDeleteStackAndHouseAPI(t *testing.T) {
 		t.Fatalf("delete house status = %d, want 204", rH.StatusCode)
 	}
 }
+
+func TestUpdateStackAndUndeleteChipAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	patchReq, _ := http.NewRequest(http.MethodPatch, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1", bytes.NewBufferString(`{"description":"Refined core stack"}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchReq.Header.Set("Cookie", "hsc_session="+tok)
+	pResp, err := c.Do(patchReq)
+	if err != nil {
+		t.Fatalf("PATCH stack: %v", err)
+	}
+	if pResp.StatusCode != http.StatusOK {
+		t.Fatalf("PATCH stack status = %d, want 200", pResp.StatusCode)
+	}
+	pResp.Body.Close()
+
+	// Create -> delete -> undelete -> get succeeds.
+	cr := postJSON(t, c, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips", map[string]string{
+		"alias": "Phoenix", "indexContent": "revive me", "summary": "init",
+	}, tok)
+	cr.Body.Close()
+	delReq, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips/Phoenix", nil)
+	delReq.Header.Set("Cookie", "hsc_session="+tok)
+	dr, _ := c.Do(delReq)
+	dr.Body.Close()
+
+	ur := postJSON(t, c, ts.URL+"/api/v1/houses/testhaus/stacks/Core.v1/chips/Phoenix/undelete", map[string]string{}, tok)
+	if ur.StatusCode != http.StatusOK {
+		t.Fatalf("undelete status = %d, want 200", ur.StatusCode)
+	}
+	body := readBody(t, ur)
+	if body["indexContent"] != "revive me" {
+		t.Fatalf("undeleted content = %v, want revive me", body["indexContent"])
+	}
+}
