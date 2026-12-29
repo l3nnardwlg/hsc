@@ -71,6 +71,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", h.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.handleLogout)
 	mux.HandleFunc("GET /api/v1/auth/me", h.handleAuthMe)
+	mux.HandleFunc("POST /api/v1/auth/password", h.requireAuth(h.handleChangePassword))
 	h.registerDeviceRoutes(mux)
 
 	// Search & Brain Sync WebSocket
@@ -300,6 +301,38 @@ func (h *Handler) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		"role":        p.Role,
 		"groups":      p.Groups,
 	})
+}
+
+func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	if p.Kind != "user" {
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Only user accounts can change passwords.")
+		return
+	}
+	var body struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	keepTok := ""
+	if c, err := r.Cookie(auth.SessionCookieName); err == nil {
+		keepTok = c.Value
+	} else if authz := r.Header.Get("Authorization"); strings.HasPrefix(strings.ToLower(authz), "bearer ") {
+		keepTok = strings.TrimSpace(authz[7:])
+	}
+	if err := h.auth.ChangePassword(p.ID, body.CurrentPassword, body.NewPassword, keepTok); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			h.auth.RecordAudit(p.Handle, "auth.password.change", p.Handle, r.RemoteAddr, "denied", "Incorrect current password")
+			writeError(w, h.metrics, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Current password is incorrect.")
+			return
+		}
+		writeError(w, h.metrics, http.StatusBadRequest, "PASSWORD_CHANGE_FAILED", err.Error())
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "auth.password.change", p.Handle, r.RemoteAddr, "allowed", "Changed password and revoked other sessions")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, p acl.Principal) {

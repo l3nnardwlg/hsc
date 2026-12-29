@@ -536,3 +536,27 @@ func TestSessionCookieSecureFlagPolicy(t *testing.T) {
 		t.Fatalf("expected Secure+HttpOnly hsc_session cookie when X-Forwarded-Proto=https, got %+v", resp.Cookies())
 	}
 }
+
+func TestChangePasswordAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	resp := postJSON(t, c, ts.URL+"/api/v1/auth/password", map[string]string{
+		"currentPassword": "P@ssword123!",
+		"newPassword":     "NewStrongPass456!",
+	}, tok)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("change password status = %d, want 204", resp.StatusCode)
+	}
+
+	loginResp := postJSON(t, c, ts.URL+"/api/v1/auth/login", map[string]string{
+		"identifier": "admin",
+		"password":   "NewStrongPass456!",
+	}, "")
+	loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK {
+		t.Fatalf("login with new password status = %d, want 200", loginResp.StatusCode)
+	}
+}
