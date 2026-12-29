@@ -66,7 +66,7 @@ export function App() {
       <ThemeProvider>
         <ApiProvider>
           <ToastProvider>
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <BrowserRouter>
               <AppRoutes />
             </BrowserRouter>
           </ToastProvider>
