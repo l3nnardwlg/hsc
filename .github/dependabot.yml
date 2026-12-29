@@ -21,6 +21,17 @@ updates:
       # @tanstack/react-table v9 introduces breaking table/type APIs; keep v8 stable for 1.0.
       - dependency-name: "@tanstack/react-table"
         update-types: ["version-update:semver-major"]
+      # React 19 and Tailwind CSS v4 require dedicated framework migrations; keep v18/v3 stable for 1.0.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
