@@ -369,6 +369,87 @@ func (s *Store) UpdateHouseDescription(houseAlias, description string, actor Aut
 	return s.GetHouse(house)
 }
 
+// DeleteHouse deletes a House and cascades to its Stacks, Chips, Revisions, and Conflict Variants.
+func (s *Store) DeleteHouse(houseAlias string, actor AuthorAttribution) error {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	now := nowISO()
+	var actEvt ActivityEvent
+	var actSeq int64
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`DELETE FROM houses WHERE alias = ?`, house)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: house /H{%s}", ErrNotFound, house)
+		}
+		_, _ = tx.Exec(`DELETE FROM acl_rules WHERE house_alias = ?`, house)
+		actEvt = ActivityEvent{
+			ID:          randomID("evt"),
+			Type:        "house.deleted",
+			Timestamp:   now,
+			Actor:       actor,
+			HouseAlias:  house,
+			HSCIAddress: hsci.FormatHouse(house),
+			Summary:     fmt.Sprintf("Deleted House /H{%s}", house),
+		}
+		actSeq, err = insertActivityTx(tx, actEvt)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	actEvt.Seq = actSeq
+	s.bus.PublishActivity(events.ActivityNotification{Seq: actSeq, Event: actEvt})
+	return nil
+}
+
+// DeleteStack deletes a non-default Stack from a House.
+func (s *Store) DeleteStack(houseAlias, stackAlias string, actor AuthorAttribution) error {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	now := nowISO()
+	var actEvt ActivityEvent
+	var actSeq int64
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		var defaultStack string
+		if err := tx.QueryRow(`SELECT default_stack FROM houses WHERE alias = ?`, house).Scan(&defaultStack); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: house /H{%s}", ErrNotFound, house)
+			}
+			return err
+		}
+		if defaultStack == stackAlias {
+			return fmt.Errorf("%w: cannot delete the default stack %q of house /H{%s}", ErrValidation, stackAlias, house)
+		}
+		res, err := tx.Exec(`DELETE FROM stacks WHERE house_alias = ? AND alias = ?`, house, stackAlias)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: stack /H{%s}/S{%s}", ErrNotFound, house, stackAlias)
+		}
+		_, _ = tx.Exec(`DELETE FROM acl_rules WHERE house_alias = ? AND stack_alias = ?`, house, stackAlias)
+		actEvt = ActivityEvent{
+			ID:          randomID("evt"),
+			Type:        "stack.deleted",
+			Timestamp:   now,
+			Actor:       actor,
+			HouseAlias:  house,
+			StackAlias:  stackAlias,
+			HSCIAddress: hsci.FormatStack(house, stackAlias),
+			Summary:     fmt.Sprintf("Deleted Stack /H{%s}/S{%s}", house, stackAlias),
+		}
+		actSeq, err = insertActivityTx(tx, actEvt)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	actEvt.Seq = actSeq
+	s.bus.PublishActivity(events.ActivityNotification{Seq: actSeq, Event: actEvt})
+	return nil
+}
+
 // GetHouse returns a single House with live aggregated Stack, Chip, Conflict, Client, and Agent counts.
 func (s *Store) GetHouse(houseAlias string) (House, error) {
 	norm := hsci.NormalizeHouseAlias(houseAlias)
