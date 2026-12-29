@@ -1,0 +1,26 @@
+[Unit]
+Description=AGF HSC Core Knowledge Infrastructure Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hsc
+Group=hsc
+WorkingDirectory=/var/lib/hsc
+EnvironmentFile=-/etc/hsc/hsc.env
+ExecStart=/usr/local/bin/hsc-server
+Restart=on-failure
+RestartSec=3s
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/hsc
+CapabilityBoundingSet=
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
