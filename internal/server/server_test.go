@@ -602,3 +602,20 @@ func TestAdminUserManagementAPI(t *testing.T) {
 		t.Fatalf("reset password status = %d, want 204", resetResp.StatusCode)
 	}
 }
+
+func TestListBackupsAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/v1/backups", nil)
+	req.Header.Set("Cookie", "hsc_session="+tok)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/v1/backups: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/backups status = %d, want 200", resp.StatusCode)
+	}
+}

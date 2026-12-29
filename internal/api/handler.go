@@ -124,6 +124,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/settings", h.requireAuth(h.handleGetSettings))
 	mux.HandleFunc("PATCH /api/v1/settings/general", h.requireAdmin(h.handlePatchGeneralSettings))
+	mux.HandleFunc("GET /api/v1/backups", h.requireAdmin(h.handleListBackups))
 	mux.HandleFunc("POST /api/v1/backups/create", h.requireAdmin(h.handleCreateBackup))
 }
 
@@ -1196,6 +1197,15 @@ func (h *Handler) handlePatchGeneralSettings(w http.ResponseWriter, r *http.Requ
 	}
 	h.auth.RecordAudit(p.Handle, "settings.general.update", "instance", r.RemoteAddr, "allowed", "Updated general instance settings")
 	h.handleGetSettings(w, r, p)
+}
+
+func (h *Handler) handleListBackups(w http.ResponseWriter, _ *http.Request, _ acl.Principal) {
+	snaps, err := h.store.ListBackups()
+	if err != nil {
+		writeError(w, h.metrics, http.StatusInternalServerError, "BACKUP_LIST_FAILED", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, snaps)
 }
 
 func (h *Handler) handleCreateBackup(w http.ResponseWriter, r *http.Request, p acl.Principal) {
