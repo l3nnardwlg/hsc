@@ -14,4 +14,14 @@ describe('computeLineDiff', () => {
     expect(res.stats).toEqual({ additions: 1, deletions: 1, unchanged: 2 });
     expect(res.lines.map((l) => l.kind)).toEqual(['context', 'removed', 'added', 'context']);
   });
+
+  it('handles empty inputs and full additions/deletions cleanly', () => {
+    const fromEmpty = computeLineDiff('', 'first\nsecond');
+    expect(fromEmpty.identical).toBe(false);
+    expect(fromEmpty.stats.additions).toBeGreaterThanOrEqual(2);
+
+    const toEmpty = computeLineDiff('only line', '');
+    expect(toEmpty.identical).toBe(false);
+    expect(toEmpty.stats.deletions).toBeGreaterThanOrEqual(1);
+  });
 });
