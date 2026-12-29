@@ -718,7 +718,7 @@ func TestRmCommand(t *testing.T) {
 
 func TestAgentsConnect_CursorAndAntigravity(t *testing.T) {
 	e := newTestEnv(t)
-	for _, tool := range []string{"cursor", "antigravity"} {
+	for _, tool := range []string{"cursor", "antigravity", "windsurf"} {
 		a, out, errb := e.connected("")
 		if code := run(t, a, "agents", "connect", tool); code != 0 {
 			t.Fatalf("agents connect %s: exit %d err=%q", tool, code, errb.String())
@@ -726,5 +726,12 @@ func TestAgentsConnect_CursorAndAntigravity(t *testing.T) {
 		if !strings.Contains(out.String(), `"mcpServers"`) || !strings.Contains(out.String(), "hsc_history") {
 			t.Fatalf("agents connect %s output unexpected:\n%s", tool, out.String())
 		}
+	}
+	a, out, errb := e.connected("")
+	if code := run(t, a, "agents", "connect", "codex"); code != 0 {
+		t.Fatalf("agents connect codex: exit %d err=%q", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "[mcp_servers.hsc]") {
+		t.Fatalf("agents connect codex output unexpected:\n%s", out.String())
 	}
 }
