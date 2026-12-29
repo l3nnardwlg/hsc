@@ -1861,6 +1861,72 @@ func RestoreDatabaseFile(snapshotPath, targetDBPath string) error {
 	return os.Rename(tmpPath, targetDBPath)
 }
 
+// BackupSnapshot describes one SQLite backup file stored in the configured BackupDir.
+type BackupSnapshot struct {
+	Filename  string `json:"filename"`
+	Path      string `json:"path"`
+	SizeBytes int64  `json:"sizeBytes"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// ListBackups returns all `.db` backup snapshots in `BackupDir`, newest first.
+func (s *Store) ListBackups() ([]BackupSnapshot, error) {
+	if strings.TrimSpace(s.backupDir) == "" {
+		return []BackupSnapshot{}, nil
+	}
+	entries, err := os.ReadDir(s.backupDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []BackupSnapshot{}, nil
+		}
+		return nil, err
+	}
+	out := make([]BackupSnapshot, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".db") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		out = append(out, BackupSnapshot{
+			Filename:  e.Name(),
+			Path:      filepath.Join(s.backupDir, e.Name()),
+			SizeBytes: info.Size(),
+			CreatedAt: info.ModTime().UTC().Format(time.RFC3339),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CreatedAt == out[j].CreatedAt {
+			return out[i].Filename > out[j].Filename
+		}
+		return out[i].CreatedAt > out[j].CreatedAt
+	})
+	return out, nil
+}
+
+// PruneBackups deletes the oldest backup snapshots when more than `keep` snapshots exist.
+func (s *Store) PruneBackups(keep int) (int, error) {
+	if keep <= 0 {
+		return 0, nil
+	}
+	all, err := s.ListBackups()
+	if err != nil {
+		return 0, err
+	}
+	if len(all) <= keep {
+		return 0, nil
+	}
+	removed := 0
+	for _, snap := range all[keep:] {
+		if err := os.Remove(snap.Path); err == nil {
+			removed++
+		}
+	}
+	return removed, nil
+}
+
 // StorageStats returns live storage footprint metrics for Settings -> Storage & Diagnostics.
 func (s *Store) StorageStats() (usedBytes int64, totalChips int, totalRevisions int, openConflicts int) {
 	if s.dbPath != ":memory:" {

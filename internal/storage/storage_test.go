@@ -408,3 +408,32 @@ func TestStorageStats(t *testing.T) {
 		t.Errorf("expected ≥ 3 chips in storage stats, got %d", totalChips)
 	}
 }
+
+func TestListAndPruneBackups(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "live.db")
+	backupDir := filepath.Join(dir, "backups")
+	s, err := storage.Open(storage.Options{DatabasePath: dbPath, BackupDir: backupDir})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer s.Close()
+
+	for _, name := range []string{"hsc-20260101.db", "hsc-20260102.db", "hsc-20260103.db"} {
+		if err := os.WriteFile(filepath.Join(backupDir, name), []byte("sqlite-mock"), 0o640); err != nil {
+			t.Fatalf("write snapshot: %v", err)
+		}
+	}
+	snaps, err := s.ListBackups()
+	if err != nil || len(snaps) != 3 {
+		t.Fatalf("ListBackups = %d, %v; want 3", len(snaps), err)
+	}
+	removed, err := s.PruneBackups(1)
+	if err != nil || removed != 2 {
+		t.Fatalf("PruneBackups(1) = %d, %v; want 2", removed, err)
+	}
+	after, _ := s.ListBackups()
+	if len(after) != 1 {
+		t.Fatalf("remaining backups = %d, want 1", len(after))
+	}
+}
