@@ -50,3 +50,21 @@ func TestBuildVariant_UniquePerCall(t *testing.T) {
 		t.Error("two BuildVariant calls with identical input produced the same variant ID")
 	}
 }
+
+func TestBuildVariant_AddressAndMetadata(t *testing.T) {
+	v := conflict.BuildVariant(
+		"ZEITGEIST", "Core.v2", "Auth Policy",
+		"deadbeef", "workstation-1",
+		"v:base123",
+		"# Updated Policy", "agent proposal",
+		map[string]string{"handle": "agent:claude"},
+		"2026-12-29T12:00:00Z",
+	)
+	wantAddr := `/H{zeitgeist}/S{Core.v2}/C{"Auth Policy"}{deadbeef}/I`
+	if v.VariantAddress != wantAddr {
+		t.Errorf("VariantAddress = %q, want %q", v.VariantAddress, wantAddr)
+	}
+	if v.ClientName != "workstation-1" || v.Summary != "agent proposal" {
+		t.Errorf("unexpected metadata: client=%q summary=%q", v.ClientName, v.Summary)
+	}
+}
