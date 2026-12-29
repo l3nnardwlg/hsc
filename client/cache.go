@@ -300,3 +300,19 @@ func (c *Cache) Subscriptions(ctx context.Context) ([]StackRef, error) {
 	}
 	return out, rows.Err()
 }
+
+// Clear removes all cached chips and sync state from the local SQLite cache.
+func (c *Cache) Clear(ctx context.Context) error {
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM chips`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_state`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
