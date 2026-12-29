@@ -100,6 +100,7 @@ func New(cfg config.Config, logger *slog.Logger) (*Instance, error) {
 	hubDone := make(chan struct{})
 	go func() {
 		defer close(hubDone)
+		go runMaintenanceLoop(hubCtx, store, authSvc, cfg, logger)
 		hub.Run(hubCtx)
 	}()
 
@@ -152,6 +153,39 @@ func (inst *Instance) ListenAndServe() error {
 		return err
 	}
 	return nil
+}
+
+func runMaintenanceLoop(ctx context.Context, store *storage.Store, authSvc *auth.Service, cfg config.Config, logger *slog.Logger) {
+	cleanupTicker := time.NewTicker(15 * time.Minute)
+	defer cleanupTicker.Stop()
+
+	var backupCh <-chan time.Time
+	var backupTicker *time.Ticker
+	if cfg.Storage.BackupIntervalHours > 0 {
+		backupTicker = time.NewTicker(time.Duration(cfg.Storage.BackupIntervalHours) * time.Hour)
+		defer backupTicker.Stop()
+		backupCh = backupTicker.C
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-cleanupTicker.C:
+			sRemoved, dRemoved := authSvc.CleanupExpired()
+			if sRemoved > 0 || dRemoved > 0 {
+				logger.Info("pruned expired auth records", "sessions", sRemoved, "deviceCodes", dRemoved)
+			}
+		case <-backupCh:
+			snap, err := store.CreateBackup()
+			if err != nil {
+				logger.Warn("scheduled backup failed", "error", err)
+				continue
+			}
+			pruned, _ := store.PruneBackups(cfg.Storage.BackupRetentionCount)
+			logger.Info("scheduled backup completed", "snapshot", snap, "pruned", pruned)
+		}
+	}
 }
 
 // Shutdown drains active HTTP and WebSocket connections and checkpoints SQLite WAL cleanly.
