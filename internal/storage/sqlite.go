@@ -2123,6 +2123,27 @@ func (s *Store) StorageStats() (usedBytes int64, totalChips int, totalRevisions 
 	return
 }
 
+// VerifyIntegrity runs SQLite's `PRAGMA integrity_check` against the live store.
+func (s *Store) VerifyIntegrity() (string, error) {
+	var result string
+	if err := s.db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+		return "", err
+	}
+	if result != "ok" {
+		return result, fmt.Errorf("sqlite integrity check failed: %s", result)
+	}
+	return result, nil
+}
+
+// WALCheckpoint flushes pending WAL frames into the main SQLite database file.
+func (s *Store) WALCheckpoint() error {
+	if s.dbPath == ":memory:" {
+		return nil
+	}
+	_, err := s.db.Exec(`PRAGMA wal_checkpoint(PASSIVE)`)
+	return err
+}
+
 func insertActivityTx(tx *sql.Tx, evt ActivityEvent) (int64, error) {
 	actorJSON, _ := json.Marshal(evt.Actor)
 	var metaStr interface{}
