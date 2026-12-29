@@ -12,6 +12,11 @@ RUN npm run build
 # Stage 2 — Lightweight Static Runtime (Zero Node.js in production)
 FROM nginx:1.27-alpine AS runtime
 
+LABEL org.opencontainers.image.title="AGF HSC Web Console" \
+      org.opencontainers.image.description="Self-hosted web console for AGF HSC" \
+      org.opencontainers.image.source="https://github.com/l3nnardwlg/hsc" \
+      org.opencontainers.image.licenses="MIT"
+
 RUN rm -f /etc/nginx/conf.d/default.conf
 
 COPY --from=builder /app/dist /usr/share/nginx/html
