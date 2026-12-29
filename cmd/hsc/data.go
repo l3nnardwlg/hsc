@@ -20,13 +20,33 @@ func writeJSONOut(w io.Writer, v any) error {
 }
 
 func (a *app) status(ctx context.Context, args []string) error {
-	fs := a.flags("status", "")
+	fs := a.flags("status", "[--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	if _, err := parse(fs, args, 0, 0); err != nil {
 		return err
 	}
 	cfg, err := client.LoadConfig(a.dir)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		out := map[string]any{
+			"connected":  cfg.Connected(),
+			"server":     cfg.Server,
+			"device":     cfg.Name,
+			"clientHash": cfg.ClientHash,
+		}
+		if cfg.Connected() {
+			c := client.New(cfg.Server, cfg.ClientToken)
+			if st, err := c.Status(ctx); err == nil {
+				out["online"] = true
+				out["instance"] = st.InstanceName
+				out["serverVersion"] = st.Version
+			} else {
+				out["online"] = false
+			}
+		}
+		return writeJSONOut(a.io.out, out)
 	}
 	if !cfg.Connected() {
 		fmt.Fprintln(a.io.out, "Not connected. Run `hsc connect --server <url>`.")

@@ -64,7 +64,8 @@ func (a *app) agents(ctx context.Context, args []string) error {
 }
 
 func (a *app) agentsList(ctx context.Context, args []string) error {
-	fs := a.flags("agents list", "")
+	fs := a.flags("agents list", "[--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
 	if _, err := parse(fs, args, 0, 0); err != nil {
 		return err
 	}
@@ -75,6 +76,9 @@ func (a *app) agentsList(ctx context.Context, args []string) error {
 	ss, err := c.AgentSessions(ctx)
 	if err != nil {
 		return explain(err, cfg)
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, ss)
 	}
 	if len(ss) == 0 {
 		fmt.Fprintln(a.io.out, "No agent sessions yet. They appear once an agent writes through `hsc mcp serve`.")
