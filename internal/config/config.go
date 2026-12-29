@@ -24,11 +24,13 @@ type Config struct {
 	} `yaml:"server"`
 
 	Storage struct {
-		DatabasePath       string `yaml:"database_path"`
-		BackupDir          string `yaml:"backup_dir"`
-		MaxIndexSizeKiB    int    `yaml:"max_index_size_kib"`
-		BusyTimeoutMs      int    `yaml:"busy_timeout_ms"`
-		StrictHouseAliases bool   `yaml:"strict_house_aliases"`
+		DatabasePath         string `yaml:"database_path"`
+		BackupDir            string `yaml:"backup_dir"`
+		BackupIntervalHours  int    `yaml:"backup_interval_hours"`
+		BackupRetentionCount int    `yaml:"backup_retention_count"`
+		MaxIndexSizeKiB      int    `yaml:"max_index_size_kib"`
+		BusyTimeoutMs        int    `yaml:"busy_timeout_ms"`
+		StrictHouseAliases   bool   `yaml:"strict_house_aliases"`
 	} `yaml:"storage"`
 
 	Sync struct {
@@ -39,6 +41,7 @@ type Config struct {
 
 	Security struct {
 		SessionTTLHours      int     `yaml:"session_ttl_hours"`
+		CookieSecure         string  `yaml:"cookie_secure"` // auto, true, false
 		RateLimitRPS         float64 `yaml:"rate_limit_rps"`
 		RateLimitBurst       int     `yaml:"rate_limit_burst"`
 		BootstrapAdminHandle string  `yaml:"bootstrap_admin_handle"`
@@ -66,6 +69,8 @@ func Default() Config {
 
 	cfg.Storage.DatabasePath = "./data/hsc.db"
 	cfg.Storage.BackupDir = "./backups"
+	cfg.Storage.BackupIntervalHours = 0
+	cfg.Storage.BackupRetentionCount = 14
 	cfg.Storage.MaxIndexSizeKiB = 512
 	cfg.Storage.BusyTimeoutMs = 5000
 	cfg.Storage.StrictHouseAliases = true
@@ -75,6 +80,7 @@ func Default() Config {
 	cfg.Sync.SendBufferSize = 256
 
 	cfg.Security.SessionTTLHours = 24
+	cfg.Security.CookieSecure = "auto"
 	cfg.Security.RateLimitRPS = 200
 	cfg.Security.RateLimitBurst = 400
 
@@ -149,6 +155,16 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("HSC_BACKUP_DIR"); v != "" {
 		cfg.Storage.BackupDir = v
 	}
+	if v := os.Getenv("HSC_BACKUP_INTERVAL_HOURS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			cfg.Storage.BackupIntervalHours = n
+		}
+	}
+	if v := os.Getenv("HSC_BACKUP_RETENTION_COUNT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.Storage.BackupRetentionCount = n
+		}
+	}
 	if v := os.Getenv("HSC_MAX_INDEX_KIB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			cfg.Storage.MaxIndexSizeKiB = n
@@ -162,6 +178,12 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("HSC_SESSION_TTL_HOURS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			cfg.Security.SessionTTLHours = n
+		}
+	}
+	if v := os.Getenv("HSC_COOKIE_SECURE"); v != "" {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "auto", "true", "false":
+			cfg.Security.CookieSecure = strings.ToLower(strings.TrimSpace(v))
 		}
 	}
 	if v := os.Getenv("HSC_RATE_LIMIT_RPS"); v != "" {

@@ -50,6 +50,9 @@ storage:
 	t.Setenv("HSC_MAX_INDEX_KIB", "1024")
 	t.Setenv("HSC_SYNC_TICK_MS", "1500")
 	t.Setenv("HSC_SESSION_TTL_HOURS", "48")
+	t.Setenv("HSC_COOKIE_SECURE", "true")
+	t.Setenv("HSC_BACKUP_INTERVAL_HOURS", "6")
+	t.Setenv("HSC_BACKUP_RETENTION_COUNT", "30")
 	t.Setenv("HSC_RATE_LIMIT_RPS", "50.5")
 	t.Setenv("HSC_RATE_LIMIT_BURST", "120")
 	t.Setenv("HSC_LOG_LEVEL", "debug")
@@ -85,6 +88,12 @@ storage:
 	}
 	if cfg.Security.SessionTTLHours != 48 {
 		t.Errorf("session_ttl_hours = %d, want 48", cfg.Security.SessionTTLHours)
+	}
+	if cfg.Security.CookieSecure != "true" {
+		t.Errorf("cookie_secure = %q, want true", cfg.Security.CookieSecure)
+	}
+	if cfg.Storage.BackupIntervalHours != 6 || cfg.Storage.BackupRetentionCount != 30 {
+		t.Errorf("backup schedule = (%d, %d), want (6, 30)", cfg.Storage.BackupIntervalHours, cfg.Storage.BackupRetentionCount)
 	}
 	if cfg.Security.RateLimitRPS != 50.5 || cfg.Security.RateLimitBurst != 120 {
 		t.Errorf("rate limit = (%v, %d), want (50.5, 120)", cfg.Security.RateLimitRPS, cfg.Security.RateLimitBurst)
