@@ -781,3 +781,56 @@ func TestDiagnosticsAPI(t *testing.T) {
 		t.Fatalf("dbIntegrityOk = %v, want true", body["dbIntegrityOk"])
 	}
 }
+
+func TestCORSPreflightAndRateLimiter(t *testing.T) {
+	cfg := config.Default()
+	cfg.Storage.DatabasePath = ":memory:"
+	cfg.Storage.BackupDir = t.TempDir()
+	cfg.Server.CORSOrigins = []string{"https://console.example.com"}
+	cfg.Security.RateLimitRPS = 1
+	cfg.Security.RateLimitBurst = 2
+
+	inst, err := server.New(cfg, nil)
+	if err != nil {
+		t.Fatalf("server.New: %v", err)
+	}
+	ts := httptest.NewServer(inst.Handler)
+	t.Cleanup(func() {
+		ts.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = inst.Shutdown(ctx)
+	})
+
+	// CORS preflight succeeds with Access-Control-Allow-Origin.
+	optReq, _ := http.NewRequest(http.MethodOptions, ts.URL+"/api/v1/houses", nil)
+	optReq.Header.Set("Origin", "https://console.example.com")
+	optResp, err := http.DefaultClient.Do(optReq)
+	if err != nil {
+		t.Fatalf("OPTIONS: %v", err)
+	}
+	optResp.Body.Close()
+	if optResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("OPTIONS status = %d, want 204", optResp.StatusCode)
+	}
+	if got := optResp.Header.Get("Access-Control-Allow-Origin"); got != "https://console.example.com" {
+		t.Fatalf("ACAO = %q, want https://console.example.com", got)
+	}
+
+	// Exceeding burst triggers 429 RATE_LIMITED.
+	hit429 := false
+	for i := 0; i < 6; i++ {
+		r, err := http.Get(ts.URL + "/api/v1/instance/status")
+		if err != nil {
+			t.Fatalf("GET status: %v", err)
+		}
+		r.Body.Close()
+		if r.StatusCode == http.StatusTooManyRequests {
+			hit429 = true
+			break
+		}
+	}
+	if !hit429 {
+		t.Fatal("expected HTTP 429 RATE_LIMITED when exceeding burst")
+	}
+}
