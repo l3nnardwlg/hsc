@@ -560,3 +560,45 @@ func TestChangePasswordAPI(t *testing.T) {
 		t.Fatalf("login with new password status = %d, want 200", loginResp.StatusCode)
 	}
 }
+
+func TestAdminUserManagementAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	createResp := postJSON(t, c, ts.URL+"/api/v1/access/users", map[string]interface{}{
+		"displayName": "Bob",
+		"handle":      "bob",
+		"email":       "bob@test.local",
+		"password":    "InitialPass1!",
+		"role":        "member",
+	}, tok)
+	if createResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create user status = %d, want 201", createResp.StatusCode)
+	}
+	user := readBody(t, createResp)
+	uid := user["id"].(string)
+
+	patchReq, _ := http.NewRequest(http.MethodPatch, ts.URL+"/api/v1/access/users/"+uid, bytes.NewBufferString(`{"role":"auditor","status":"active"}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchReq.Header.Set("Cookie", "hsc_session="+tok)
+	patchResp, err := c.Do(patchReq)
+	if err != nil {
+		t.Fatalf("patch user: %v", err)
+	}
+	if patchResp.StatusCode != http.StatusOK {
+		t.Fatalf("patch user status = %d, want 200", patchResp.StatusCode)
+	}
+	patched := readBody(t, patchResp)
+	if patched["role"] != "auditor" {
+		t.Fatalf("role = %v, want auditor", patched["role"])
+	}
+
+	resetResp := postJSON(t, c, ts.URL+"/api/v1/access/users/"+uid+"/reset-password", map[string]string{
+		"newPassword": "AdminReset99!",
+	}, tok)
+	resetResp.Body.Close()
+	if resetResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("reset password status = %d, want 204", resetResp.StatusCode)
+	}
+}

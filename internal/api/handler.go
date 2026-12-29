@@ -113,6 +113,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/access", h.requireAuth(h.handleGetAccess))
 	mux.HandleFunc("POST /api/v1/access/users", h.requireAdmin(h.handleCreateUser))
+	mux.HandleFunc("PATCH /api/v1/access/users/{id}", h.requireAdmin(h.handleUpdateUser))
+	mux.HandleFunc("POST /api/v1/access/users/{id}/reset-password", h.requireAdmin(h.handleResetUserPassword))
 	mux.HandleFunc("POST /api/v1/access/registration-keys", h.requireAdmin(h.handleCreateRegKey))
 	mux.HandleFunc("DELETE /api/v1/access/registration-keys/{id}", h.requireAdmin(h.handleRevokeRegKey))
 	mux.HandleFunc("POST /api/v1/access/tokens", h.requireAuth(h.handleCreateAPIToken))
@@ -973,6 +975,50 @@ func (h *Handler) handleRevokeRegKey(w http.ResponseWriter, r *http.Request, p a
 		return
 	}
 	h.auth.RecordAudit(p.Handle, "regkey.revoke", id, r.RemoteAddr, "allowed", "Revoked registration key")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleUpdateUser(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	id := pathParam(r, "id")
+	var body struct {
+		Role   string `json:"role"`
+		Status string `json:"status"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	if id == p.ID && body.Status == "suspended" {
+		writeError(w, h.metrics, http.StatusBadRequest, "CANNOT_SUSPEND_SELF", "Administrators cannot suspend their own active account.")
+		return
+	}
+	updated, err := h.auth.UpdateUser(id, body.Role, body.Status)
+	if err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "user.update", updated.Handle, r.RemoteAddr, "allowed", fmt.Sprintf("role=%s status=%s", updated.Role, updated.Status))
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *Handler) handleResetUserPassword(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	id := pathParam(r, "id")
+	var body struct {
+		NewPassword string `json:"newPassword"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeError(w, h.metrics, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	if err := h.auth.ResetUserPassword(id, body.NewPassword); err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			writeError(w, h.metrics, http.StatusNotFound, "NOT_FOUND", "User not found.")
+			return
+		}
+		writeError(w, h.metrics, http.StatusBadRequest, "RESET_PASSWORD_FAILED", err.Error())
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "user.password.reset", id, r.RemoteAddr, "allowed", "Administrator reset user password")
 	w.WriteHeader(http.StatusNoContent)
 }
 
