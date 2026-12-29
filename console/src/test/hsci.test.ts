@@ -63,4 +63,11 @@ describe('HSCI addressing & RFC-0001 validation', () => {
       'zeitgeist/auth.v1/decision',
     );
   });
+
+  it('rejects empty or malformed HSCI addresses safely', () => {
+    expect(parseHsciAddress('')).toBeNull();
+    expect(parseHsciAddress('not-an-hsci-path')).toBeNull();
+    expect(validateHouseAlias('').valid).toBe(false);
+    expect(validateStackAlias('').valid).toBe(false);
+  });
 });
