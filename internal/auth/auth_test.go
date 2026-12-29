@@ -154,3 +154,40 @@ func TestClientIPFromAddr(t *testing.T) {
 		t.Errorf("got %q, want 10.0.0.5", got)
 	}
 }
+
+func TestChangePasswordAndSessionInvalidation(t *testing.T) {
+	svc := newTestAuthService(t)
+	tok1, owner, err := svc.CompleteOnboarding(OnboardingPayload{
+		AdminHandle:   "admin",
+		AdminPassword: "OldPassword1!",
+	}, "127.0.0.1", "browser-1")
+	if err != nil {
+		t.Fatalf("onboarding: %v", err)
+	}
+	tok2, _, err := svc.Login("admin", "OldPassword1!", "127.0.0.1", "browser-2")
+	if err != nil {
+		t.Fatalf("login2: %v", err)
+	}
+
+	// Short password rejected.
+	if err := svc.ChangePassword(owner.ID, "OldPassword1!", "short", tok1); err == nil {
+		t.Fatal("expected short password to fail")
+	}
+	// Wrong current password rejected.
+	if err := svc.ChangePassword(owner.ID, "WrongOld1!", "NewPassword2!", tok1); err == nil {
+		t.Fatal("expected wrong current password to fail")
+	}
+	// Valid password change keeps tok1 and revokes tok2.
+	if err := svc.ChangePassword(owner.ID, "OldPassword1!", "NewPassword2!", tok1); err != nil {
+		t.Fatalf("ChangePassword: %v", err)
+	}
+	if !svc.AuthenticateToken(tok1).Authenticated {
+		t.Fatal("kept session should remain valid")
+	}
+	if svc.AuthenticateToken(tok2).Authenticated {
+		t.Fatal("other session should be revoked after password change")
+	}
+	if _, _, err := svc.Login("admin", "NewPassword2!", "127.0.0.1", "browser-3"); err != nil {
+		t.Fatalf("login with new password failed: %v", err)
+	}
+}

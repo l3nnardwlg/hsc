@@ -619,6 +619,50 @@ func (s *Service) CreateUser(displayName, handle, email, password, role string, 
 	}, nil
 }
 
+// ValidatePassword enforces minimum password strength for local accounts.
+func ValidatePassword(password string) error {
+	if len(strings.TrimSpace(password)) < 8 {
+		return errors.New("password must be at least 8 characters")
+	}
+	return nil
+}
+
+// ChangePassword verifies currentPassword, updates the user's password hash, and revokes all other web sessions.
+func (s *Service) ChangePassword(userID, currentPassword, newPassword, keepSessionToken string) error {
+	if err := ValidatePassword(newPassword); err != nil {
+		return err
+	}
+	var currentHash string
+	if err := s.store.DB().QueryRow(`SELECT password_hash FROM users WHERE id = ?`, userID).Scan(&currentHash); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvalidCredentials
+		}
+		return err
+	}
+	if !VerifyPassword(currentPassword, currentHash) {
+		return ErrInvalidCredentials
+	}
+	newHash, err := HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	keepHash := ""
+	if strings.TrimSpace(keepSessionToken) != "" {
+		keepHash = hashToken(keepSessionToken)
+	}
+	return s.store.WithWriteLock(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, newHash, userID); err != nil {
+			return err
+		}
+		if keepHash != "" {
+			_, err = tx.Exec(`DELETE FROM web_sessions WHERE user_id = ? AND token_hash != ?`, userID, keepHash)
+		} else {
+			_, err = tx.Exec(`DELETE FROM web_sessions WHERE user_id = ?`, userID)
+		}
+		return err
+	})
+}
+
 // CreateRegistrationKey issues a new client registration key, returning its metadata and one-time plaintext secret.
 func (s *Service) CreateRegistrationKey(label string, reusable, ephemeral bool, expiresInDays int, preAuthScopes []string) (RegistrationKeyView, string, error) {
 	if expiresInDays <= 0 {
