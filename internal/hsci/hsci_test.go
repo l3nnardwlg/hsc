@@ -229,3 +229,26 @@ func TestFormatCLIReference(t *testing.T) {
 		t.Errorf("unexpected CLI reference: %q", got)
 	}
 }
+
+func TestParseEdgeCases(t *testing.T) {
+	invalid := []string{
+		"",
+		"   ",
+		"/H{}",
+		"/H{zeitgeist}/S{}",
+		"/H{zeitgeist}/S{Auth.v1}/C{}",
+		"zeitgeist/Auth.v1",
+	}
+	for _, raw := range invalid {
+		if _, err := hsci.Parse(raw); err == nil {
+			t.Errorf("Parse(%q) expected error, got nil", raw)
+		}
+	}
+
+	if got := hsci.FormatHouse("  MyHouse  "); got != "/H{myhouse}" {
+		t.Errorf("FormatHouse = %q, want /H{myhouse}", got)
+	}
+	if got := hsci.FormatStack("MyHouse", "Core.v1"); got != "/H{myhouse}/S{Core.v1}" {
+		t.Errorf("FormatStack = %q, want /H{myhouse}/S{Core.v1}", got)
+	}
+}
