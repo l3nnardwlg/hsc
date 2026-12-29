@@ -22,6 +22,7 @@ import { CopyCodeRow } from '../components/ui/CopyButton';
 import { ApiErrorBanner } from '../components/ui/ApiErrorBanner';
 import { inputBase } from '../components/ui/Field';
 import { PageHeader } from '../components/ui/Layout';
+import { SettingsPasswordCard } from './SettingsPasswordCard';
 
 type SettingsSection =
   | 'general'
@@ -116,12 +117,27 @@ export function SettingsView() {
   } | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
 
+  const { data: backups } = useQuery({
+    queryKey: ['backups'],
+    queryFn: () => api.listBackups(),
+    enabled: section === 'backups',
+    retry: false,
+  });
+
+  const { data: diagnostics } = useQuery({
+    queryKey: ['diagnostics'],
+    queryFn: () => api.getDiagnostics(),
+    enabled: section === 'diagnostics',
+    retry: false,
+  });
+
   const createBackupMutation = useMutation({
     mutationFn: () => api.createBackup(),
     onSuccess: (res) => {
       setBackupResult(res);
       setBackupError(null);
       void queryClient.invalidateQueries({ queryKey: ['settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['backups'] });
     },
     onError: (err) => {
       setBackupError(err instanceof Error ? err.message : 'Backup failed.');
@@ -395,6 +411,7 @@ export function SettingsView() {
                     description="HSC never transmits knowledge, analytics, or heartbeats to AGF Studios."
                     value={<Badge variant="success">Disabled (0 external requests)</Badge>}
                   />
+                  <SettingsPasswordCard />
                 </div>
               )}
 
@@ -437,6 +454,26 @@ export function SettingsView() {
                       <span className="text-2xs text-status-error">{backupError}</span>
                     )}
                   </div>
+                  {backups && backups.length > 0 && (
+                    <div className="pt-3 space-y-2">
+                      <div className="text-2xs font-medium uppercase tracking-wider text-fg-muted">
+                        Stored Snapshots ({backups.length})
+                      </div>
+                      <ul className="divide-y divide-border rounded border border-border bg-bg-subtle">
+                        {backups.map((snap) => (
+                          <li
+                            key={snap.filename}
+                            className="flex items-center justify-between gap-3 px-3 py-2 text-2xs"
+                          >
+                            <span className="truncate font-mono text-fg">{snap.filename}</span>
+                            <span className="shrink-0 font-mono text-fg-secondary">
+                              {formatBytes(snap.sizeBytes)} · {formatShortDate(snap.createdAt)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -495,6 +532,16 @@ export function SettingsView() {
                       label="Instance Uptime"
                       value={formatUptime(settings.diagnostics.uptimeSeconds)}
                     />
+                    {diagnostics && (
+                      <SettingRow
+                        label="SQLite Integrity Check"
+                        value={
+                          <Badge variant={diagnostics.dbIntegrityOk ? 'success' : 'error'}>
+                            {diagnostics.dbIntegrityOk ? 'ok' : diagnostics.dbIntegrity || 'failed'}
+                          </Badge>
+                        }
+                      />
+                    )}
                   </div>
 
                   <div className="border-t border-border pt-3 space-y-1.5">
