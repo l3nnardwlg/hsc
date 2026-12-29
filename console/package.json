@@ -1,7 +1,7 @@
 {
   "name": "@agf/hsc-console",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "description": "AGF HSC Self-hosted Web Console — Git for code. HSC for knowledge.",
   "type": "module",
   "scripts": {
