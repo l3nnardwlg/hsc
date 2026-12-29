@@ -74,3 +74,25 @@ func TestComputeDiff_Identical(t *testing.T) {
 			d.Stats.Additions, d.Stats.Deletions)
 	}
 }
+
+func TestComputeDiff_EmptyAndMultiLineReplacement(t *testing.T) {
+	empty := ""
+	dEmpty := revision.ComputeDiff(&empty, "")
+	if !dEmpty.Identical || dEmpty.Stats.Additions != 0 || dEmpty.Stats.Deletions != 0 {
+		t.Fatalf("empty diff should be identical: %+v", dEmpty)
+	}
+
+	before := "alpha\nbeta\ngamma\ndelta\n"
+	after := "alpha\nBETA\ngamma\nepsilon\n"
+	d := revision.ComputeDiff(&before, after)
+	if d.Identical {
+		t.Fatal("expected non-identical diff")
+	}
+	if d.Stats.Additions < 2 || d.Stats.Deletions < 2 {
+		t.Fatalf("expected >=2 additions and deletions, got %+v", d.Stats)
+	}
+
+	if h1, h2 := revision.ContentHash(before), revision.ContentHash(after); h1 == h2 || len(h1) != 64 {
+		t.Fatalf("ContentHash unexpected: %q vs %q", h1, h2)
+	}
+}
