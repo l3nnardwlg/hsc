@@ -57,7 +57,8 @@ func (a *app) stacksFor(ctx context.Context, cache *client.Cache, named []string
 }
 
 func (a *app) syncCmd(ctx context.Context, args []string) error {
-	fs := a.flags("sync", "[house/stack ...]")
+	fs := a.flags("sync", "[house/stack ...] [--all]")
+	all := fs.Bool("all", false, "sync every accessible stack across all houses")
 	pos, err := parse(fs, args, 0, -1)
 	if err != nil {
 		return err
@@ -71,6 +72,14 @@ func (a *app) syncCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	defer cache.Close()
+	if *all {
+		chips, stacks, err := client.SyncAll(ctx, c, cache)
+		if err != nil {
+			return explain(err, cfg)
+		}
+		fmt.Fprintf(a.io.out, "Synced %d chips from %d stack(s).\n", chips, stacks)
+		return nil
+	}
 	refs, err := a.stacksFor(ctx, cache, pos)
 	if err != nil {
 		return err
@@ -188,8 +197,41 @@ func (a *app) logs(_ context.Context, args []string) error {
 	return sc.Err()
 }
 
-func (a *app) version(_ context.Context, _ []string) error {
+func (a *app) version(_ context.Context, args []string) error {
+	fs := a.flags("version", "[--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
+	if _, err := parse(fs, args, 0, 0); err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, map[string]string{
+			"version": client.Version,
+			"os":      runtime.GOOS,
+			"arch":    runtime.GOARCH,
+		})
+	}
 	fmt.Fprintf(a.io.out, "hsc %s (%s/%s)\n", client.Version, runtime.GOOS, runtime.GOARCH)
+	return nil
+}
+
+func (a *app) whoami(ctx context.Context, args []string) error {
+	fs := a.flags("whoami", "[--json]")
+	asJSON := fs.Bool("json", false, "output as JSON")
+	if _, err := parse(fs, args, 0, 0); err != nil {
+		return err
+	}
+	cfg, c, err := a.session()
+	if err != nil {
+		return err
+	}
+	me, err := c.Me(ctx)
+	if err != nil {
+		return explain(err, cfg)
+	}
+	if *asJSON {
+		return writeJSONOut(a.io.out, me)
+	}
+	fmt.Fprintf(a.io.out, "%s (%s) on %s\n", me.Handle, me.DisplayName, cfg.Server)
 	return nil
 }
 
