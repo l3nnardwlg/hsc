@@ -1,8 +1,8 @@
 # HSC – Handover Document
 
-**Branch:** `main` (unified Phase 2 Core + Client/CLI/MCP + Console UX redesign)  
-**Date:** 2026-12-28  
-**Status:** Phase 2 & Client/MCP v0.1 — **COMPLETE & UNIFIED ON MAIN**
+**Branch:** `main` (v1.0.0-rc.1 master run complete)  
+**Date:** 2026-12-29  
+**Status:** Release Candidate `1.0.0-rc.1` — **READY FOR PUBLIC RELEASE**
 
 ---
 
@@ -123,6 +123,7 @@ internal/storage  → 8 tests  — CreateHouse (dup rejected), ListStacks, GetCh
 - Extended Go client, CLI (`hsc history`, `hsc conflicts`, `hsc rm`, `--json` output, `cursor`/`antigravity` agent presets), and MCP bridge (`hsc_history`, `hsc_conflicts`).
 - Added keyboard shortcuts modal (`?`) and new API client methods to the Web Console.
 - Added unit test suites for `internal/config`, `internal/events`, `internal/metrics`, `internal/search`, `internal/auth`, `internal/api`, and `console/src/lib/format.ts`, plus GitHub Actions CI (`.github/workflows/ci.yml`) and `Makefile`.
+- Completed the **v1.0.0-rc.1 Master Run** (+100 atomic commits): MIT `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, GoReleaser v2, Release & CodeQL workflows, `install.sh`/`install.ps1`, Caddy/Nginx/systemd production deploy configs, `HSC_COOKIE_SECURE`, self-service & admin password management, session/device-code pruning, scheduled backups & retention, portable House JSON export/import, `/api/v1/diagnostics`, `hsc-server` ops flags, full Go client & CLI parity (`house`, `stack`, `diff`, `restore`, `undelete`, `export`, `import`, `cache`, `sync --all`, `completion`), 10 MCP tools, Console chord navigation + `ToastProvider` + `SettingsPasswordCard` + live backups/integrity UI, Go benchmarks, and full public docs in `docs/`.
 
 ---
 
