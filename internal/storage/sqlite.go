@@ -450,6 +450,105 @@ func (s *Store) DeleteStack(houseAlias, stackAlias string, actor AuthorAttributi
 	return nil
 }
 
+// UpdateStackDescription updates a Stack's description.
+func (s *Store) UpdateStackDescription(houseAlias, stackAlias, description string, actor AuthorAttribution) (Stack, error) {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	desc := strings.TrimSpace(description)
+	if desc == "" {
+		return Stack{}, fmt.Errorf("%w: description cannot be empty", ErrValidation)
+	}
+	now := nowISO()
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE stacks SET description = ?, updated_at = ? WHERE house_alias = ? AND alias = ?`, desc, now, house, stackAlias)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: stack /H{%s}/S{%s}", ErrNotFound, house, stackAlias)
+		}
+		return nil
+	})
+	if err != nil {
+		return Stack{}, err
+	}
+	stacks, err := s.ListStacks(house)
+	if err != nil {
+		return Stack{}, err
+	}
+	for _, st := range stacks {
+		if st.Alias == stackAlias {
+			return st, nil
+		}
+	}
+	return Stack{}, fmt.Errorf("%w: stack /H{%s}/S{%s}", ErrNotFound, house, stackAlias)
+}
+
+// UndeleteChip restores a previously soft-deleted Chip and broadcasts a Brain Sync delta.
+func (s *Store) UndeleteChip(houseAlias, stackAlias, chipAlias string, actor AuthorAttribution, perms ChipPermissions) (Chip, error) {
+	house := hsci.NormalizeHouseAlias(houseAlias)
+	now := nowISO()
+	canonicalAddr := hsci.FormatChip(house, stackAlias, chipAlias)
+	var revID string
+	var actEvt ActivityEvent
+	var actSeq, deltaSeq int64
+	err := s.WithWriteLock(func(tx *sql.Tx) error {
+		if err := tx.QueryRow(
+			`SELECT current_revision_id FROM chips WHERE house_alias = ? AND stack_alias = ? AND alias = ? AND deleted = 1`,
+			house, stackAlias, chipAlias,
+		).Scan(&revID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: deleted chip %s", ErrNotFound, canonicalAddr)
+			}
+			return err
+		}
+		if _, err := tx.Exec(
+			`UPDATE chips SET deleted = 0, updated_at = ? WHERE house_alias = ? AND stack_alias = ? AND alias = ?`,
+			now, house, stackAlias, chipAlias,
+		); err != nil {
+			return err
+		}
+		actEvt = ActivityEvent{
+			ID:          randomID("evt"),
+			Type:        "chip.restored",
+			Timestamp:   now,
+			Actor:       actor,
+			HouseAlias:  house,
+			StackAlias:  stackAlias,
+			ChipAlias:   chipAlias,
+			HSCIAddress: canonicalAddr,
+			RevisionID:  revID,
+			Summary:     fmt.Sprintf("Undeleted Chip %s", canonicalAddr),
+		}
+		var err error
+		actSeq, err = insertActivityTx(tx, actEvt)
+		if err != nil {
+			return err
+		}
+		deltaSeq, err = insertSyncJournalTx(tx, "chip.updated", house, stackAlias, chipAlias, canonicalAddr, revID, map[string]string{
+			"revisionId": revID,
+			"summary":    "undeleted",
+		}, now)
+		return err
+	})
+	if err != nil {
+		return Chip{}, err
+	}
+	s.metrics.IncSyncEvents()
+	actEvt.Seq = actSeq
+	s.bus.PublishActivity(events.ActivityNotification{Seq: actSeq, Event: actEvt})
+	s.bus.PublishDelta(events.SyncDeltaNotification{
+		Seq:         deltaSeq,
+		EventType:   "chip.updated",
+		HouseAlias:  house,
+		StackAlias:  stackAlias,
+		ChipAlias:   chipAlias,
+		HSCIAddress: canonicalAddr,
+		RevisionID:  revID,
+		Timestamp:   now,
+	})
+	return s.GetChip(house, stackAlias, chipAlias, perms)
+}
+
 // GetHouse returns a single House with live aggregated Stack, Chip, Conflict, Client, and Agent counts.
 func (s *Store) GetHouse(houseAlias string) (House, error) {
 	norm := hsci.NormalizeHouseAlias(houseAlias)
