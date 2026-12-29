@@ -125,6 +125,45 @@ func (b *Bridge) tools() []Tool {
 			Schema:      object(nil, map[string]any{}),
 			Handler:     b.conflicts,
 		},
+		{
+			Name:        "hsc_diff",
+			Description: "Compute a line-by-line diff between two chip revision IDs.",
+			ReadOnly:    true,
+			Schema: object([]string{"afterRevisionId"}, map[string]any{
+				"beforeRevisionId": str("Earlier revision ID (optional)"),
+				"afterRevisionId":  str("Later revision ID"),
+			}),
+			Handler: b.diffRevisions,
+		},
+		{
+			Name:        "hsc_delete",
+			Description: "Soft-delete a chip (recoverable via undelete).",
+			Schema: object([]string{"address"}, map[string]any{
+				"address": str("Chip address: house/stack/chip"),
+				"summary": str("Short reason for deletion"),
+			}),
+			Handler: b.deleteChip,
+		},
+		{
+			Name:        "hsc_restore",
+			Description: "Restore a chip to a historical revision by committing a new head revision.",
+			Schema: object([]string{"address", "targetRevisionId"}, map[string]any{
+				"address":          str("Chip address: house/stack/chip"),
+				"targetRevisionId": str("Historical revision ID from hsc_history"),
+			}),
+			Handler: b.restoreRevision,
+		},
+		{
+			Name:        "hsc_create_stack",
+			Description: "Create or branch a new Stack inside a House, optionally inheriting chips from parentStack.",
+			Schema: object([]string{"house", "stack"}, map[string]any{
+				"house":       str("House alias"),
+				"stack":       str("New stack alias, e.g. Auth.v2"),
+				"parentStack": str("Optional parent stack alias to inherit from"),
+				"description": str("Optional stack description"),
+			}),
+			Handler: b.createStack,
+		},
 	}
 }
 
