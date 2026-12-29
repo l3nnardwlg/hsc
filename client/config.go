@@ -15,7 +15,7 @@ import (
 
 // Version is the client version. Release builds override it with
 // -ldflags "-X github.com/l3nnardwlg/hsc/client.Version=1.2.3".
-var Version = "0.1.0-dev"
+var Version = "1.0.0-rc.1"
 
 // ErrNotConnected means no server/credentials are stored yet.
 var ErrNotConnected = errors.New("not connected: run `hsc connect --server <url>` first")
@@ -52,17 +52,28 @@ func configPath(dir string) string { return filepath.Join(dir, "config.json") }
 func CachePath(dir string) string { return filepath.Join(dir, "cache.db") }
 
 // LoadConfig reads the stored config. A missing file yields an empty config and no error.
+// HSC_SERVER and HSC_TOKEN environment variables override stored values for headless/CI usage.
 func LoadConfig(dir string) (Config, error) {
+	var c Config
 	raw, err := os.ReadFile(configPath(dir))
-	if errors.Is(err, os.ErrNotExist) {
-		return Config{}, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, err
 	}
-	var c Config
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return Config{}, fmt.Errorf("%s is not valid JSON: %w", configPath(dir), err)
+	if err == nil {
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return Config{}, fmt.Errorf("%s is not valid JSON: %w", configPath(dir), err)
+		}
+	}
+	if envSrv := strings.TrimSpace(os.Getenv("HSC_SERVER")); envSrv != "" {
+		if norm, err := NormalizeServerURL(envSrv); err == nil {
+			c.Server = norm
+		}
+	}
+	if envTok := strings.TrimSpace(os.Getenv("HSC_TOKEN")); envTok != "" {
+		c.ClientToken = envTok
+		if c.Name == "" {
+			c.Name = "env-token"
+		}
 	}
 	return c, nil
 }
