@@ -619,3 +619,64 @@ func TestListBackupsAPI(t *testing.T) {
 		t.Fatalf("GET /api/v1/backups status = %d, want 200", resp.StatusCode)
 	}
 }
+
+func TestDeleteStackAndHouseAPI(t *testing.T) {
+	_, ts := newTestServer(t)
+	tok := onboard(t, ts.URL)
+	c := &http.Client{}
+
+	// Create a secondary house + extra stack.
+	resp := postJSON(t, c, ts.URL+"/api/v1/houses", map[string]string{
+		"alias":             "disposable",
+		"description":       "temp house",
+		"initialStackAlias": "Main.v1",
+	}, tok)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create house status = %d, want 201", resp.StatusCode)
+	}
+	stResp := postJSON(t, c, ts.URL+"/api/v1/houses/disposable/stacks", map[string]string{
+		"alias":       "Branch.v2",
+		"description": "temp branch",
+	}, tok)
+	stResp.Body.Close()
+	if stResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create stack status = %d, want 201", stResp.StatusCode)
+	}
+
+	// Cannot delete default stack.
+	delDef, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/disposable/stacks/Main.v1", nil)
+	delDef.Header.Set("Cookie", "hsc_session="+tok)
+	rDef, err := c.Do(delDef)
+	if err != nil {
+		t.Fatalf("delete default stack: %v", err)
+	}
+	rDef.Body.Close()
+	if rDef.StatusCode != http.StatusBadRequest {
+		t.Fatalf("delete default stack status = %d, want 400", rDef.StatusCode)
+	}
+
+	// Can delete non-default stack.
+	delSt, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/disposable/stacks/Branch.v2", nil)
+	delSt.Header.Set("Cookie", "hsc_session="+tok)
+	rSt, err := c.Do(delSt)
+	if err != nil {
+		t.Fatalf("delete branch stack: %v", err)
+	}
+	rSt.Body.Close()
+	if rSt.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete branch stack status = %d, want 204", rSt.StatusCode)
+	}
+
+	// Can delete house.
+	delH, _ := http.NewRequest(http.MethodDelete, ts.URL+"/api/v1/houses/disposable", nil)
+	delH.Header.Set("Cookie", "hsc_session="+tok)
+	rH, err := c.Do(delH)
+	if err != nil {
+		t.Fatalf("delete house: %v", err)
+	}
+	rH.Body.Close()
+	if rH.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete house status = %d, want 204", rH.StatusCode)
+	}
+}

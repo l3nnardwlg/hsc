@@ -83,9 +83,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/houses", h.requireAuth(h.handleCreateHouse))
 	mux.HandleFunc("GET /api/v1/houses/{house}", h.requireAuth(h.handleGetHouse))
 	mux.HandleFunc("PATCH /api/v1/houses/{house}", h.requireAuth(h.handleUpdateHouse))
+	mux.HandleFunc("DELETE /api/v1/houses/{house}", h.requireAdmin(h.handleDeleteHouse))
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks", h.requireAuth(h.handleListStacks))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks", h.requireAuth(h.handleCreateStack))
+	mux.HandleFunc("DELETE /api/v1/houses/{house}/stacks/{stack}", h.requireAuth(h.handleDeleteStack))
 
 	mux.HandleFunc("GET /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleListChips))
 	mux.HandleFunc("POST /api/v1/houses/{house}/stacks/{stack}/chips", h.requireAuth(h.handleCreateChip))
@@ -433,6 +435,32 @@ func (h *Handler) handleUpdateHouse(w http.ResponseWriter, r *http.Request, p ac
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *Handler) handleDeleteHouse(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	if err := h.store.DeleteHouse(houseAlias, p.ToAuthor()); err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "house.delete", hsci.FormatHouse(houseAlias), r.RemoteAddr, "allowed", "Deleted House")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleDeleteStack(w http.ResponseWriter, r *http.Request, p acl.Principal) {
+	houseAlias := pathParam(r, "house")
+	stackAlias := pathParam(r, "stack")
+	if h.acl.EffectiveLevel(p, houseAlias, stackAlias) < acl.LevelAdmin {
+		h.auth.RecordAudit(p.Handle, "stack.delete", hsci.FormatStack(houseAlias, stackAlias), r.RemoteAddr, "denied", "Missing admin permission")
+		writeError(w, h.metrics, http.StatusForbidden, "FORBIDDEN", "Admin permission required to delete a Stack.")
+		return
+	}
+	if err := h.store.DeleteStack(houseAlias, stackAlias, p.ToAuthor()); err != nil {
+		h.writeStorageError(w, err)
+		return
+	}
+	h.auth.RecordAudit(p.Handle, "stack.delete", hsci.FormatStack(houseAlias, stackAlias), r.RemoteAddr, "allowed", "Deleted Stack")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) handleListStacks(w http.ResponseWriter, r *http.Request, p acl.Principal) {
