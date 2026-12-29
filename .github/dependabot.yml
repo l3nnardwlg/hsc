@@ -15,6 +15,12 @@ updates:
       # @vitejs/plugin-react v4 and vitest v2 do not support Vite 8 yet.
       - dependency-name: "vite"
         update-types: ["version-update:semver-major"]
+      # @testing-library/jest-dom v8 requires vitest >= 5.
+      - dependency-name: "@testing-library/jest-dom"
+        update-types: ["version-update:semver-major"]
+      # @tanstack/react-table v9 introduces breaking table/type APIs; keep v8 stable for 1.0.
+      - dependency-name: "@tanstack/react-table"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
