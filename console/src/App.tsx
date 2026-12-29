@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './state/ThemeContext';
 import { ApiProvider } from './state/ApiContext';
+import { ToastProvider } from './components/ui/Toast';
 import { AppShell } from './components/shell/AppShell';
 import { OverviewView } from './views/OverviewView';
 import { HousesView } from './views/HousesView';
@@ -64,9 +65,11 @@ export function App() {
     <QueryClientProvider client={defaultQueryClient}>
       <ThemeProvider>
         <ApiProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppRoutes />
-          </BrowserRouter>
+          <ToastProvider>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppRoutes />
+            </BrowserRouter>
+          </ToastProvider>
         </ApiProvider>
       </ThemeProvider>
     </QueryClientProvider>
