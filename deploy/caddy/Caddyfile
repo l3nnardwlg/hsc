@@ -1,0 +1,19 @@
+# Production Caddy reverse proxy for AGF HSC (automatic Let's Encrypt HTTPS + WebSocket support)
+# Replace hsc.example.com with your domain and point HSC_BIND_ADDR=127.0.0.1 in .env.
+
+hsc.example.com {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:8480 {
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Real-IP {remote_host}
+    }
+}
