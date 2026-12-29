@@ -530,6 +530,10 @@ func TestSync_ReconnectsAfterConnectionDrops(t *testing.T) {
 	proxy.sever() // the network drops
 	log.waitFor(t, 5*time.Second, kind(client.EventDisconnected))
 	log.waitFor(t, 5*time.Second, kind(client.EventConnected)) // and comes back on its own
+	// Wait until the reconnected session has re-subscribed to the stack before writing.
+	log.waitFor(t, 5*time.Second, func(e client.Event) bool {
+		return e.Kind == client.EventSnapshot || e.Kind == client.EventCatchup
+	})
 
 	if _, err := writer.CreateChip(ctx, chipRef("after-drop"), "still arrives", client.WriteOptions{}); err != nil {
 		t.Fatal(err)
