@@ -3,9 +3,12 @@ import type {
   AccessUser,
   AgentSession,
   ApiToken,
+  BackupSnapshot,
   Chip,
+  DiagnosticsSummary,
   HscClient,
   House,
+  HouseImportResult,
   InstanceSettings,
   InstanceStatus,
   OnboardingSetupPayload,
@@ -226,6 +229,13 @@ export class HttpHscApiClient implements HscApiClient {
     await this.request<void>('/auth/logout', { method: 'POST' });
   }
 
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.request<void>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  }
+
   lookupDeviceRequest(userCode: string): Promise<DeviceRequest> {
     return this.request<DeviceRequest>(
       `/auth/device/lookup?code=${encodeURIComponent(userCode)}`,
@@ -262,6 +272,23 @@ export class HttpHscApiClient implements HscApiClient {
     });
   }
 
+  async deleteHouse(houseAlias: string): Promise<void> {
+    await this.request<void>(`/houses/${encodeURIComponent(houseAlias)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  exportHouse(houseAlias: string): Promise<unknown> {
+    return this.request<unknown>(`/houses/${encodeURIComponent(houseAlias)}/export`);
+  }
+
+  importHouse(houseAlias: string, snapshot: unknown): Promise<HouseImportResult> {
+    return this.request<HouseImportResult>(`/houses/${encodeURIComponent(houseAlias)}/import`, {
+      method: 'POST',
+      body: JSON.stringify(snapshot),
+    });
+  }
+
   async listStacks(houseAlias: string): Promise<Stack[]> {
     const res = await this.request<Stack[] | null>(
       `/houses/${encodeURIComponent(houseAlias)}/stacks`,
@@ -274,6 +301,13 @@ export class HttpHscApiClient implements HscApiClient {
       method: 'POST',
       body: JSON.stringify(input),
     });
+  }
+
+  async deleteStack(houseAlias: string, stackAlias: string): Promise<void> {
+    await this.request<void>(
+      `/houses/${encodeURIComponent(houseAlias)}/stacks/${encodeURIComponent(stackAlias)}`,
+      { method: 'DELETE' },
+    );
   }
 
   async listChips(houseAlias: string, stackAlias: string): Promise<Chip[]> {
@@ -545,6 +579,15 @@ export class HttpHscApiClient implements HscApiClient {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
+  }
+
+  getDiagnostics(): Promise<DiagnosticsSummary> {
+    return this.request<DiagnosticsSummary>('/diagnostics');
+  }
+
+  async listBackups(): Promise<BackupSnapshot[]> {
+    const res = await this.request<BackupSnapshot[] | null>('/backups');
+    return asArray(res);
   }
 
   createBackup(): Promise<{ snapshotPath: string; createdAt: string }> {

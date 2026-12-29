@@ -6,9 +6,12 @@ import type {
   AgentSession,
   ApiToken,
   ApprovalState,
+  BackupSnapshot,
   Chip,
+  DiagnosticsSummary,
   HscClient,
   House,
+  HouseImportResult,
   InstanceSettings,
   InstanceStatus,
   OnboardingSetupPayload,
@@ -169,6 +172,7 @@ export interface HscApiClient {
   decideDeviceRequest(userCode: string, approve: boolean): Promise<void>;
   login(identifier: string, password: string): Promise<void>;
   logout(): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
   globalSearch(query: string): Promise<SearchResultItem[]>;
 
   // Houses, Stacks, Chips, Revisions & Conflicts
@@ -176,9 +180,13 @@ export interface HscApiClient {
   getHouse(houseAlias: string): Promise<House>;
   createHouse(input: CreateHouseInput): Promise<House>;
   updateHouseDescription(houseAlias: string, description: string): Promise<House>;
+  deleteHouse(houseAlias: string): Promise<void>;
+  exportHouse(houseAlias: string): Promise<unknown>;
+  importHouse(houseAlias: string, snapshot: unknown): Promise<HouseImportResult>;
 
   listStacks(houseAlias: string): Promise<Stack[]>;
   createStack(input: CreateStackInput): Promise<Stack>;
+  deleteStack(houseAlias: string, stackAlias: string): Promise<void>;
 
   listChips(houseAlias: string, stackAlias: string): Promise<Chip[]>;
   getChip(houseAlias: string, stackAlias: string, chipAlias: string): Promise<Chip>;
@@ -228,6 +236,8 @@ export interface HscApiClient {
 
   getSettings(): Promise<InstanceSettings>;
   updateGeneralSettings(patch: Partial<InstanceSettings['general']>): Promise<InstanceSettings>;
+  getDiagnostics(): Promise<DiagnosticsSummary>;
+  listBackups(): Promise<BackupSnapshot[]>;
   createBackup(): Promise<{ snapshotPath: string; createdAt: string }>;
 
   completeOnboarding(payload: OnboardingSetupPayload): Promise<InstanceStatus>;
