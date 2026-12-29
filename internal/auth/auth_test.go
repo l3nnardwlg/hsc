@@ -191,3 +191,45 @@ func TestChangePasswordAndSessionInvalidation(t *testing.T) {
 		t.Fatalf("login with new password failed: %v", err)
 	}
 }
+
+func TestAdminUpdateUserAndResetPassword(t *testing.T) {
+	svc := newTestAuthService(t)
+	_, _, err := svc.CompleteOnboarding(OnboardingPayload{
+		AdminHandle:   "admin",
+		AdminPassword: "Password123!",
+	}, "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("onboarding: %v", err)
+	}
+	dev, err := svc.CreateUser("Dev One", "dev1", "dev1@agf.local", "DevPass123!", "member", nil)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	devTok, _, err := svc.Login("dev1", "DevPass123!", "127.0.0.1", "test")
+	if err != nil {
+		t.Fatalf("dev login: %v", err)
+	}
+
+	// Suspend user revokes session.
+	updated, err := svc.UpdateUser(dev.ID, "auditor", "suspended")
+	if err != nil {
+		t.Fatalf("UpdateUser: %v", err)
+	}
+	if updated.Role != "auditor" || updated.Status != "suspended" {
+		t.Fatalf("unexpected updated user: %+v", updated)
+	}
+	if svc.AuthenticateToken(devTok).Authenticated {
+		t.Fatal("suspended user session should be revoked")
+	}
+
+	// Re-activate and reset password.
+	if _, err := svc.UpdateUser(dev.ID, "", "active"); err != nil {
+		t.Fatalf("reactivate: %v", err)
+	}
+	if err := svc.ResetUserPassword(dev.ID, "ResetPass999!"); err != nil {
+		t.Fatalf("ResetUserPassword: %v", err)
+	}
+	if _, _, err := svc.Login("dev1", "ResetPass999!", "127.0.0.1", "test"); err != nil {
+		t.Fatalf("login after reset failed: %v", err)
+	}
+}

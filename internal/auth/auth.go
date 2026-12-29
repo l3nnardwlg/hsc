@@ -663,6 +663,74 @@ func (s *Service) ChangePassword(userID, currentPassword, newPassword, keepSessi
 	})
 }
 
+// UpdateUser updates a user's role and/or status (`active`, `suspended`). Suspending a user revokes active web sessions.
+func (s *Service) UpdateUser(userID, role, status string) (AccessUser, error) {
+	if role != "" && role != "owner" && role != "admin" && role != "member" && role != "auditor" {
+		return AccessUser{}, fmt.Errorf("invalid role %q", role)
+	}
+	if status != "" && status != "active" && status != "suspended" {
+		return AccessUser{}, fmt.Errorf("invalid status %q", status)
+	}
+
+	err := s.store.WithWriteLock(func(tx *sql.Tx) error {
+		var curRole, curStatus string
+		if err := tx.QueryRow(`SELECT role, status FROM users WHERE id = ?`, userID).Scan(&curRole, &curStatus); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return storage.ErrNotFound
+			}
+			return err
+		}
+		if role == "" {
+			role = curRole
+		}
+		if status == "" {
+			status = curStatus
+		}
+		if _, err := tx.Exec(`UPDATE users SET role = ?, status = ? WHERE id = ?`, role, status, userID); err != nil {
+			return err
+		}
+		if status == "suspended" {
+			_, _ = tx.Exec(`DELETE FROM web_sessions WHERE user_id = ?`, userID)
+		}
+		return nil
+	})
+	if err != nil {
+		return AccessUser{}, err
+	}
+
+	var u AccessUser
+	if err := s.store.DB().QueryRow(
+		`SELECT id, display_name, handle, email, role, status, COALESCE(last_authenticated_at, created_at) FROM users WHERE id = ?`,
+		userID,
+	).Scan(&u.ID, &u.DisplayName, &u.Handle, &u.Email, &u.Role, &u.Status, &u.LastAuthenticatedAt); err != nil {
+		return AccessUser{}, err
+	}
+	u.Groups = s.userGroups(u.ID)
+	return u, nil
+}
+
+// ResetUserPassword allows an instance administrator to set a new password for a user and revoke their sessions.
+func (s *Service) ResetUserPassword(userID, newPassword string) error {
+	if err := ValidatePassword(newPassword); err != nil {
+		return err
+	}
+	newHash, err := HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	return s.store.WithWriteLock(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, newHash, userID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return storage.ErrNotFound
+		}
+		_, err = tx.Exec(`DELETE FROM web_sessions WHERE user_id = ?`, userID)
+		return err
+	})
+}
+
 // CreateRegistrationKey issues a new client registration key, returning its metadata and one-time plaintext secret.
 func (s *Service) CreateRegistrationKey(label string, reusable, ephemeral bool, expiresInDays int, preAuthScopes []string) (RegistrationKeyView, string, error) {
 	if expiresInDays <= 0 {
