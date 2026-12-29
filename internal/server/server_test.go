@@ -511,3 +511,28 @@ func TestUpdateHouseAPI(t *testing.T) {
 		t.Fatalf("description = %v, want Updated knowledge space", body["description"])
 	}
 }
+
+func TestSessionCookieSecureFlagPolicy(t *testing.T) {
+	_, ts := newTestServer(t)
+	_ = onboard(t, ts.URL)
+	c := &http.Client{}
+
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/auth/login", bytes.NewBufferString(`{"identifier":"admin","password":"P@ssword123!"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	resp.Body.Close()
+
+	var foundSecure bool
+	for _, ck := range resp.Cookies() {
+		if ck.Name == "hsc_session" && ck.Secure && ck.HttpOnly {
+			foundSecure = true
+		}
+	}
+	if !foundSecure {
+		t.Fatalf("expected Secure+HttpOnly hsc_session cookie when X-Forwarded-Proto=https, got %+v", resp.Cookies())
+	}
+}

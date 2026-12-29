@@ -233,7 +233,7 @@ func (h *Handler) handleCompleteOnboarding(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	setSessionCookie(w, r, sesToken, h.cfg.Security.SessionTTLHours)
+	h.setSessionCookie(w, r, sesToken, h.cfg.Security.SessionTTLHours)
 	p := acl.Principal{
 		Authenticated: true,
 		Kind:          "user",
@@ -261,7 +261,7 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, h.metrics, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Invalid handle/email or password.")
 		return
 	}
-	setSessionCookie(w, r, sesToken, h.cfg.Security.SessionTTLHours)
+	h.setSessionCookie(w, r, sesToken, h.cfg.Security.SessionTTLHours)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"sessionToken": sesToken,
 		"user":         user,
@@ -280,6 +280,8 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		Value:    "",
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   h.shouldUseSecureCookie(r),
+		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
 	w.WriteHeader(http.StatusNoContent)
@@ -1174,14 +1176,24 @@ func writeError(w http.ResponseWriter, m *metrics.Registry, status int, code, ms
 	})
 }
 
-func setSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttlHours int) {
-	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+func (h *Handler) shouldUseSecureCookie(r *http.Request) bool {
+	switch strings.ToLower(strings.TrimSpace(h.cfg.Security.CookieSecure)) {
+	case "true":
+		return true
+	case "false":
+		return false
+	default:
+		return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	}
+}
+
+func (h *Handler) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttlHours int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     auth.SessionCookieName,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   secure,
+		Secure:   h.shouldUseSecureCookie(r),
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   ttlHours * 3600,
 	})
