@@ -418,3 +418,34 @@ export interface OnboardingSetupPayload {
   firstHouseDescription: string;
   firstStackAlias: string;
 }
+
+export interface BackupSnapshot {
+  filename: string;
+  path: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface DiagnosticsSummary {
+  version: string;
+  protocolVersion: string;
+  uptimeSeconds: number;
+  memorySysMiB: number;
+  wsSubscribers: number;
+  dbIntegrity: string;
+  dbIntegrityOk: boolean;
+  storageBytes: number;
+  totalChips: number;
+  totalRevisions: number;
+  openConflicts: number;
+  backupCount: number;
+  syncSeq: number;
+}
+
+export interface HouseImportResult {
+  houseAlias: string;
+  stacksCreated: number;
+  chipsCreated: number;
+  chipsUpdated: number;
+  chipsSkipped: number;
+}
