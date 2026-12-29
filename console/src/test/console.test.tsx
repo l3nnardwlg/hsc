@@ -618,4 +618,26 @@ describe('HSC Web Console (live API only)', () => {
     expect(await screen.findByText('Keyboard shortcuts')).toBeInTheDocument();
     expect(screen.getByText(/Toggle this keyboard shortcuts reference/i)).toBeInTheDocument();
   });
+
+  it('navigates between views using g-prefixed keyboard chords', async () => {
+    stubApi({
+      '/instance/status': instanceStatus,
+      '/houses': [],
+      '/clients': [],
+      '/agents/sessions': [],
+      '/conflicts': [],
+      '/activity': { items: [], total: 0, nextCursor: null },
+    });
+
+    renderAtRoute('/overview');
+    await screen.findAllByText('test-instance');
+
+    fireEvent.keyDown(window, { key: 'g' });
+    fireEvent.keyDown(window, { key: 'h' });
+    expect(lastLocation()).toBe('/houses');
+
+    fireEvent.keyDown(window, { key: 'g' });
+    fireEvent.keyDown(window, { key: 'c' });
+    expect(lastLocation()).toBe('/clients');
+  });
 });
