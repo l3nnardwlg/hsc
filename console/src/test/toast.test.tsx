@@ -26,4 +26,18 @@ describe('ToastProvider', () => {
     fireEvent.click(screen.getByLabelText('Dismiss notification'));
     expect(screen.queryByText('Saved changes')).not.toBeInTheDocument();
   });
+
+  it('caps visible toasts to 4 items', () => {
+    render(
+      <ToastProvider>
+        <ToastTrigger />
+      </ToastProvider>,
+    );
+
+    const btn = screen.getByText('Trigger');
+    for (let i = 0; i < 6; i++) {
+      fireEvent.click(btn);
+    }
+    expect(screen.getAllByText('Saved changes')).toHaveLength(4);
+  });
 });
