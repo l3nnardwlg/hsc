@@ -81,4 +81,15 @@ describe('HSCI addressing & RFC-0001 validation', () => {
     expect(isRfcCompliantHouseAlias('zeitgeist')).toBe(true);
     expect(isRfcCompliantHouseAlias('zeit-geist')).toBe(false);
   });
+
+  it('parses addresses without trailing /I leaf', () => {
+    const parsed = parseHsciAddress('/H{zeitgeist}/S{Auth.v1}/C{"Coreauth System"}');
+    expect(parsed).toEqual({
+      house: 'zeitgeist',
+      stack: 'Auth.v1',
+      chip: 'Coreauth System',
+      conflictClientHash: undefined,
+      hasIndexLeaf: false,
+    });
+  });
 });
