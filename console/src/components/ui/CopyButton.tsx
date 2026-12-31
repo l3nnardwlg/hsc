@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -14,13 +14,32 @@ export function CopyButton({
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleReset = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      timerRef.current = null;
+    }, 1600);
+  };
 
   const handleCopy = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
+      scheduleReset();
     } catch {
       const textarea = document.createElement('textarea');
       textarea.value = value;
@@ -29,7 +48,7 @@ export function CopyButton({
       document.execCommand('copy');
       document.body.removeChild(textarea);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
+      scheduleReset();
     }
   };
 
