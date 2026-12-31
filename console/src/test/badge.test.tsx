@@ -18,4 +18,15 @@ describe('Badge and StatusDot', () => {
     render(<StatusDot tone="warning" label="Degraded" />);
     expect(screen.getByText('Degraded')).toBeInTheDocument();
   });
+
+  it('applies mono and error variant classes on Badge', () => {
+    render(
+      <>
+        <Badge variant="mono">v1.0.0</Badge>
+        <Badge variant="error">Conflict</Badge>
+      </>,
+    );
+    expect(screen.getByText('v1.0.0').className).toContain('font-mono');
+    expect(screen.getByText('Conflict').className).toContain('text-status-error');
+  });
 });
