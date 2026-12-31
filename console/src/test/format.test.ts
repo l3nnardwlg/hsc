@@ -27,6 +27,9 @@ describe('format utilities', () => {
   });
 
   it('formats byte sizes using IEC binary units', () => {
+    expect(formatBytes(-1)).toBe('—');
+    expect(formatBytes(Number.NaN)).toBe('—');
+    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe('—');
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(2048)).toBe('2.0 KiB');
     expect(formatBytes(3 * 1024 * 1024)).toBe('3.0 MiB');
@@ -35,6 +38,8 @@ describe('format utilities', () => {
 
   it('formats uptime durations', () => {
     expect(formatUptime(null)).toBe('—');
+    expect(formatUptime(undefined)).toBe('—');
+    expect(formatUptime(Number.NaN)).toBe('—');
     expect(formatUptime(-5)).toBe('—');
     expect(formatUptime(120)).toBe('2m');
     expect(formatUptime(3660)).toBe('1h 1m');
