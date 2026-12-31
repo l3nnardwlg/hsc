@@ -29,6 +29,20 @@ export function computeLineDiff(beforeText: string | null, afterText: string): C
   const m = oldLines.length;
   const n = newLines.length;
 
+  // Fast path for identical content (avoids DP allocation even on large documents)
+  if (m === n && oldLines.every((line, idx) => line === newLines[idx])) {
+    return {
+      lines: oldLines.map((text, idx) => ({
+        kind: 'context',
+        oldLineNumber: idx + 1,
+        newLineNumber: idx + 1,
+        text,
+      })),
+      stats: { additions: 0, deletions: 0, unchanged: m },
+      identical: true,
+    };
+  }
+
   // Guard against overly large matrices on giant documents while remaining accurate for typical Chips
   if (m * n > 250_000) {
     return computeFallbackLinearDiff(oldLines, newLines);

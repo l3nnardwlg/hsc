@@ -23,5 +23,20 @@ describe('computeLineDiff', () => {
     const toEmpty = computeLineDiff('only line', '');
     expect(toEmpty.identical).toBe(false);
     expect(toEmpty.stats.deletions).toBeGreaterThanOrEqual(1);
+
+    const fromNull = computeLineDiff(null, '');
+    expect(fromNull.identical).toBe(true);
+    expect(fromNull.lines).toEqual([]);
+  });
+
+  it('normalizes CRLF line endings and fast-paths identical large documents', () => {
+    const crlf = computeLineDiff('a\r\nb', 'a\nb');
+    expect(crlf.identical).toBe(true);
+    expect(crlf.stats).toEqual({ additions: 0, deletions: 0, unchanged: 2 });
+
+    const large = Array.from({ length: 600 }, (_, i) => `line-${i}`).join('\n');
+    const largeRes = computeLineDiff(large, large);
+    expect(largeRes.identical).toBe(true);
+    expect(largeRes.stats.unchanged).toBe(600);
   });
 });
