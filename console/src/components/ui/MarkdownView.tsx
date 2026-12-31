@@ -4,7 +4,9 @@ import remarkGfm from 'remark-gfm';
 function sanitizeHref(href: string | undefined): string | undefined {
   if (!href) return undefined;
   const trimmed = href.trim();
-  if (/^(javascript|vbscript|data):/i.test(trimmed)) {
+  // Strip ASCII control characters before checking dangerous schemes
+  const normalized = trimmed.replace(/[\u0000-\u001f\u007f]/g, '');
+  if (/^(javascript|vbscript|data):/i.test(normalized)) {
     return undefined;
   }
   return trimmed;
