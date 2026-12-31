@@ -20,6 +20,7 @@ export function Modal({
   maxWidthClass?: string;
 }) {
   const titleId = useId();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -27,6 +28,7 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current();
@@ -68,6 +70,7 @@ export function Modal({
             {subtitle && <p className="mt-1 text-xs text-fg-secondary">{subtitle}</p>}
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close modal"
