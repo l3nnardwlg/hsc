@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from '../components/ui/Button';
-import { Input, SearchInput } from '../components/ui/Field';
+import { Input, SearchInput, Select, Textarea } from '../components/ui/Field';
 
 describe('UI primitives', () => {
   it('renders Button with default type="button" and handles clicks', () => {
@@ -28,5 +28,18 @@ describe('UI primitives', () => {
     const clearBtn = screen.getByRole('button', { name: /clear/i });
     fireEvent.click(clearBtn);
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies monospace class to Select and Textarea when mono is set', () => {
+    render(
+      <>
+        <Select mono aria-label="Scope">
+          <option value="read">read</option>
+        </Select>
+        <Textarea mono placeholder="Content" />
+      </>,
+    );
+    expect(screen.getByLabelText('Scope')).toHaveClass('font-mono');
+    expect(screen.getByPlaceholderText('Content')).toHaveClass('font-mono');
   });
 });
