@@ -38,5 +38,10 @@ describe('computeLineDiff', () => {
     const largeRes = computeLineDiff(large, large);
     expect(largeRes.identical).toBe(true);
     expect(largeRes.stats.unchanged).toBe(600);
+
+    const largeOther = Array.from({ length: 600 }, (_, i) => `other-${i}`).join('\n');
+    const fallbackRes = computeLineDiff(large, largeOther);
+    expect(fallbackRes.identical).toBe(false);
+    expect(fallbackRes.stats).toEqual({ additions: 600, deletions: 600, unchanged: 0 });
   });
 });
