@@ -21,4 +21,14 @@ describe('MarkdownView', () => {
     expect(screen.getByText('Click')).toBeInTheDocument();
     expect(screen.getByText('Data')).toBeInTheDocument();
   });
+
+  it('renders GFM tables and code blocks', () => {
+    render(
+      <MarkdownView
+        content={'| Key | Val |\n| --- | --- |\n| a | 1 |\n\n```ts\nconst x = 1;\n```'}
+      />,
+    );
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByText('const x = 1;')).toBeInTheDocument();
+  });
 });
