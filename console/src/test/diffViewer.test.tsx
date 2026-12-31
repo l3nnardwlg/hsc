@@ -26,4 +26,12 @@ describe('DiffViewer', () => {
     render(<DiffViewer beforeText="same" afterText="same" beforeLabel="A" afterLabel="B" />);
     expect(screen.getByText('No content differences between A and B.')).toBeInTheDocument();
   });
+
+  it('handles null beforeText as pure additions', () => {
+    render(<DiffViewer beforeText={null} afterText={'first\nsecond'} />);
+    expect(screen.getByText('+2')).toBeInTheDocument();
+    expect(screen.getByText('-0')).toBeInTheDocument();
+    expect(screen.getByText('first')).toBeInTheDocument();
+    expect(screen.getByText('second')).toBeInTheDocument();
+  });
 });
