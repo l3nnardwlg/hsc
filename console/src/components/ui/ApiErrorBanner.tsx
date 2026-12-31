@@ -6,7 +6,7 @@ export function ApiErrorBanner({ error, onRetry }: { error: unknown; onRetry?: (
   const apiErr = error instanceof HscApiError ? error : null;
 
   return (
-    <div className="rounded-md border border-status-error-border bg-status-error-bg p-4 text-sm">
+    <div role="alert" className="rounded-md border border-status-error-border bg-status-error-bg p-4 text-sm">
       <div className="flex items-start gap-3">
         <AlertTriangle className="h-4 w-4 shrink-0 text-status-error mt-0.5" />
         <div className="flex-1 space-y-2">
