@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   formatChipAddress,
   formatCliReference,
+  isRfcCompliantHouseAlias,
   normalizeHouseAlias,
   parseHsciAddress,
+  validateChipAlias,
   validateHouseAlias,
   validateStackAlias,
 } from '../lib/hsci';
@@ -69,5 +71,14 @@ describe('HSCI addressing & RFC-0001 validation', () => {
     expect(parseHsciAddress('not-an-hsci-path')).toBeNull();
     expect(validateHouseAlias('').valid).toBe(false);
     expect(validateStackAlias('').valid).toBe(false);
+  });
+
+  it('validates Chip aliases and RFC-strict House aliases', () => {
+    expect(validateChipAlias('Coreauth System').valid).toBe(true);
+    expect(validateChipAlias('').valid).toBe(false);
+    expect(validateChipAlias('bad{chip}').valid).toBe(false);
+    expect(validateChipAlias('bad\nchip').valid).toBe(false);
+    expect(isRfcCompliantHouseAlias('zeitgeist')).toBe(true);
+    expect(isRfcCompliantHouseAlias('zeit-geist')).toBe(false);
   });
 });
