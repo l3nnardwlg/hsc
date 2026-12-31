@@ -14,6 +14,9 @@ function ThemeProbe() {
       <button type="button" onClick={() => setTheme('dark')}>
         Dark
       </button>
+      <button type="button" onClick={() => setTheme('system')}>
+        System
+      </button>
     </div>
   );
 }
@@ -38,6 +41,9 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('theme')).toHaveTextContent('light');
     expect(screen.getByTestId('resolved')).toHaveTextContent('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
+    expect(screen.getByTestId('theme')).toHaveTextContent('system');
   });
 
   it('handles localStorage errors gracefully', () => {
